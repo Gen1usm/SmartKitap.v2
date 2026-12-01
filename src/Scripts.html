@@ -3,6 +3,7 @@
   'use strict';
   const translations = {
     kk: {
+      accountNav: 'Кіру және тіркелу', accountKicker: 'ЖЕКЕ КАБИНЕТ', accountTitle: 'Кіру және тіркелу', accountUnavailable: 'Қауіпсіз кіру қызметі әлі бапталмаған. Кіру және тіркелу уақытша қолжетімсіз.', signInTitle: 'Аккаунтқа кіру', signInText: 'Google арқылы кіру қызметі қосылғаннан кейін қолжетімді болады.', signInButton: 'Кіру', registerTitle: 'Оқушы ретінде тіркелу', registerText: 'Тіркеуден кейін өтінімді кітапханашы растайды.', registerButton: 'Тіркелу', pendingHelp: 'Растауды күту: тіркеу қосылғаннан кейін өтінім мәртебесі көрсетіледі.', deniedHelp: 'Қолжетімділік берілмесе, мектеп кітапханашысына хабарласыңыз.', signOutButton: 'Шығу',
       skip: 'Негізгі мазмұнға өту', brandSubtitle: 'Мектеп оқулықтарының есебі', navigation: 'Негізгі навигация',
       navHome: 'Басты бет', navHow: 'Қалай жұмыс істейді', navStatus: 'Жоба туралы', motto: 'Білімге жол кітаптан басталады.',
       menu: 'Мәзір', topLabel: 'Мектеп кітапханасы', topTitle: 'Оқулықтар әлемі', topStatus: 'Шолу нұсқасы', language: 'Тілді таңдау',
@@ -15,6 +16,7 @@
       statusKicker: 'ЖОБА МӘРТЕБЕСІ', statusTitle: 'Алғашқы қадам', statusText: 'Бұл — интерфейстің бастапқы нұсқасы. Кіру, деректер және оқулықтарды есепке алу әзірге қолжетімсіз.', statusBadge: 'Әзірлену үстінде', footer: 'Мектеп кітапханасына арналған ақпараттық жүйе'
     },
     ru: {
+      accountNav: 'Вход и регистрация', accountKicker: 'ЛИЧНЫЙ КАБИНЕТ', accountTitle: 'Вход и регистрация', accountUnavailable: 'Сервис безопасного входа ещё не настроен. Вход и регистрация временно недоступны.', signInTitle: 'Вход в аккаунт', signInText: 'Вход через Google станет доступен после подключения сервиса.', signInButton: 'Войти', registerTitle: 'Регистрация ученика', registerText: 'После регистрации заявку подтверждает библиотекарь.', registerButton: 'Зарегистрироваться', pendingHelp: 'Ожидание подтверждения: статус заявки появится после подключения регистрации.', deniedHelp: 'Если доступ не предоставлен, обратитесь к школьному библиотекарю.', signOutButton: 'Выйти',
       skip: 'Перейти к основному содержимому', brandSubtitle: 'Учёт школьных учебников', navigation: 'Основная навигация',
       navHome: 'Главная', navHow: 'Как это работает', navStatus: 'О проекте', motto: 'Путь к знаниям начинается с книги.',
       menu: 'Меню', topLabel: 'Школьная библиотека', topTitle: 'Мир учебников', topStatus: 'Обзорная версия', language: 'Выбор языка',
@@ -27,6 +29,10 @@
       statusKicker: 'СТАТУС ПРОЕКТА', statusTitle: 'Первый шаг', statusText: 'Это начальная версия интерфейса. Вход, данные и учёт учебников пока недоступны.', statusBadge: 'В разработке', footer: 'Информационная система школьной библиотеки'
     }
   };
+  translations.kk.accountNav = 'Кіру және тіркелу';
+  translations.ru.accountNav = 'Вход и регистрация';
+  translations.kk.statusText = 'Кіру және пайдаланушыларды басқару қолжетімді; оқулықтарды есепке алу әзірленуде.';
+  translations.ru.statusText = 'Доступны вход и управление пользователями; учёт учебников в разработке.';
 
   function setLanguage(language) {
     const selected = Object.hasOwn(translations, language) ? language : 'kk';
@@ -70,8 +76,132 @@
       if (link.classList.contains('skip-link')) target.focus({ preventScroll: true });
     });
   });
+  const demoText = {
+    kk: {title:'Кіру',login:'Логин',password:'Құпия сөз',enter:'Кіру',logout:'Шығу',administrator:'Әкімші кабинеті',librarian:'Кітапханашы кабинеті',student:'Оқушы кабинеті',register:'Оқушыны тіркеу',first:'Аты',last:'Тегі',school:'Мектеп',classroom:'Сынып',confirm:'Құпия сөзді қайталаңыз',back:'Артқа',createSchool:'Мектеп қосу',createLibrarian:'Кітапханашы қосу',librarians:'Кітапханашылар',createClass:'Сынып қосу',classes:'Сыныптар',students:'Оқушылар және өтінімдер',grade:'Сынып нөмірі',letter:'Әрпі',create:'Қосу',approve:'Растау',reject:'Қабылдамау',block:'Бұғаттау',activate:'Белсендіру',pending:'Өтінім растауды күтуде.',active:'Белсенді',blocked:'Бұғатталған',error:'Әрекетті орындау мүмкін болмады.',loginError:'Логин немесе құпия сөз қате.',taken:'Бұл логин бос емес.',mismatch:'Құпия сөздер сәйкес келмейді.',invalid:'Деректерді тексеріңіз.',loading:'Жүктелуде…',success:'Сақталды.',registered:'Өтінім жіберілді. Кітапханашының растауын күтіңіз.',storage:'Браузерде сессияны сақтау мүмкін болмады.'},
+    ru: {title:'Вход',login:'Логин',password:'Пароль',enter:'Войти',logout:'Выйти',administrator:'Кабинет администратора',librarian:'Кабинет библиотекаря',student:'Кабинет ученика',register:'Регистрация ученика',first:'Имя',last:'Фамилия',school:'Школа',classroom:'Класс',confirm:'Подтвердите пароль',back:'Назад',createSchool:'Добавить школу',createLibrarian:'Добавить библиотекаря',librarians:'Библиотекари',createClass:'Добавить класс',classes:'Классы',students:'Ученики и заявки',grade:'Номер класса',letter:'Буква',create:'Добавить',approve:'Подтвердить',reject:'Отклонить',block:'Блокировать',activate:'Активировать',pending:'Заявка ожидает подтверждения.',active:'Активен',blocked:'Заблокирован',error:'Не удалось выполнить действие.',loginError:'Неверный логин или пароль.',taken:'Этот логин уже занят.',mismatch:'Пароли не совпадают.',invalid:'Проверьте введённые данные.',loading:'Загрузка…',success:'Сохранено.',registered:'Заявка отправлена. Дождитесь подтверждения библиотекаря.',storage:'Не удалось сохранить сессию в браузере.'}
+  };
+  const $ = id => document.getElementById(id), text = key => (demoText[document.documentElement.lang] || demoText.kk)[key];
+  const form = $('demo-login'), dashboard = $('demo-dashboard'), message = $('demo-error'), registration = $('register-form'), tokenKey = 'smartkitap-demo-session';
+  let token = '', account = null, registering = false, cached = {}, authEpoch = 0, registrationEpoch = 0, logoutPending = false;
+  let requestSequence = Object.create(null), pending = new Set(), nextPending = 0;
+  const busyRows = new Set(), busyForms = new Set();
+  function field(formElement, name) { return formElement.elements.namedItem(name); }
+  function showMessage(key) { message.textContent = text(key); }
+  function fail(error) {
+    const code = String(error && error.message || error || '');
+    showMessage(/LOGIN_FAILED/.test(code) ? 'loginError' : /LOGIN_TAKEN/.test(code) ? 'taken' : /PASSWORD_MISMATCH/.test(code) ? 'mismatch' : /INVALID_/.test(code) ? 'invalid' : 'error');
+  }
+  function showLoading() { $('account-loading').hidden = pending.size === 0; $('account-loading').textContent = pending.size ? text('loading') : ''; $('demo-logout').disabled = logoutPending; }
+  function rpc(method, args, success, failure) {
+    const id = ++nextPending; pending.add(id); showLoading();
+    const finish = callback => value => { pending.delete(id); showLoading(); callback(value); };
+    try {
+      if (typeof google === 'undefined' || !google.script) { finish(failure || fail)(); return; }
+      google.script.run.withSuccessHandler(finish(success)).withFailureHandler(finish(failure || fail))[method](...args);
+    } catch (e) { finish(failure || fail)(e); }
+  }
+  function call(action, data, done, failure, stale) {
+    if (!account || logoutPending) return;
+    const epoch = authEpoch, requestToken = token, requestAccount = account;
+    const current = () => epoch === authEpoch && token === requestToken && !!account && !logoutPending;
+    const cleanup = () => { if (stale && account === requestAccount && token === requestToken) stale(); };
+    rpc('accountAction', [requestToken,action,data || {}], result => { if (current()) done(result); else cleanup(); }, e => { if (current()) (failure || fail)(e); else cleanup(); });
+  }
+  function renderDemo() {
+    document.querySelectorAll('[data-demo]').forEach(el => { el.textContent = text(el.dataset.demo); });
+    $('demo-role').textContent = account ? text(account.role) : '';
+    $('account-status').textContent = account && account.status === 'pending' ? text('pending') : '';
+    form.hidden = !!account || registering; $('register-open').hidden = !!account || registering; registration.hidden = !registering || !!account;
+    dashboard.hidden = !account; $('admin-panel').hidden = !account || account.role !== 'administrator' || account.status !== 'active';
+    $('librarian-panel').hidden = !account || account.role !== 'librarian' || account.status !== 'active';
+    renderLists(); showLoading();
+  }
+  function optionList(select, items, label) {
+    const selected = select.value; select.replaceChildren();
+    const empty = document.createElement('option'); empty.value = ''; empty.textContent = '—'; select.appendChild(empty);
+    items.forEach(item => { const option = document.createElement('option'); option.value = item.id; option.textContent = label(item); select.appendChild(option); });
+    if (items.some(item => item.id === selected)) select.value = selected;
+  }
+  function refreshRegistration(schoolId) { const generation = ++registrationEpoch; rpc('registrationOptions',[schoolId || ''], result => {
+    if (!registering || generation !== registrationEpoch || (schoolId && field(registration,'school_id').value !== schoolId)) return;
+    if (!schoolId) optionList(field(registration,'school_id'),result.schools,s => s.name);
+    optionList(field(registration,'classroom_id'),result.classrooms,c => c.grade + ' ' + c.letter);
+  }, e => { if (registering && generation === registrationEpoch) fail(e); }); }
+  function row(listId, label, buttons) {
+    const li = document.createElement('li'); li.appendChild(document.createTextNode(label + ' '));
+    buttons.forEach(b => { const button = document.createElement('button'), rowKey = b.data.student_id || b.data.user_id; button.type = 'button'; button.textContent = text(b.label); button.disabled = busyRows.has(rowKey); button.addEventListener('click', () => {
+      if (logoutPending || busyRows.has(rowKey)) return;
+      busyRows.add(rowKey); showLoading(); renderLists([listId === 'students-list' ? 'students' : 'librarians']); message.textContent = '';
+      const list = listId === 'students-list' ? 'students' : 'librarians';
+      call(b.action,b.data,() => { busyRows.delete(rowKey); showLoading(); showMessage('success'); loadList(list); }, e => { busyRows.delete(rowKey); showLoading(); renderLists([list]); fail(e); }, () => { busyRows.delete(rowKey); showLoading(); if (!logoutPending) { renderLists([list]); loadList(list); } });
+    }); li.appendChild(button); });
+    $(listId).appendChild(li);
+  }
+  function renderLists(parts) {
+    const names = parts || ['schools','librarians','classrooms','students'];
+    if (names.includes('schools')) { $('schools-list').replaceChildren(); (cached.schools || []).forEach(s => row('schools-list',s.name,[])); }
+    if (names.includes('librarians')) { $('librarians-list').replaceChildren(); (cached.librarians || []).forEach(u => { const school = (cached.schools || []).find(s => s.id === u.school_id); row('librarians-list',u.first_name + ' ' + u.last_name + ' (' + u.login + ') — ' + (school ? school.name : '') + ' — ' + (text(u.status) || u.status),[{label:u.status === 'active' ? 'block':'activate',action:'librarianStatus',data:{user_id:u.id,status:u.status === 'active' ? 'blocked':'active'}}]); }); }
+    if (names.includes('classrooms')) { $('classes-list').replaceChildren(); (cached.classrooms || []).forEach(c => row('classes-list',c.grade + ' ' + c.letter,[])); }
+    if (names.includes('students')) { $('students-list').replaceChildren(); (cached.students || []).forEach(s => { const classroom = (cached.classrooms || []).find(c => c.id === s.classroom_id); row('students-list',s.first_name + ' ' + s.last_name + (classroom ? ' — ' + classroom.grade + ' ' + classroom.letter : '') + ' — ' + (text(s.status) || s.status),s.status === 'pending' ? [{label:'approve',action:'approveStudent',data:{student_id:s.id}},{label:'reject',action:'rejectStudent',data:{student_id:s.id}}] : s.status === 'active' ? [{label:'block',action:'blockStudent',data:{student_id:s.id}}] : []); }); }
+  }
+  function applyList(name, result) {
+    cached[name] = result;
+    if (name === 'schools') optionList(field($('librarian-form'),'school_id'),result.filter(s => s.is_active),s => s.name);
+    renderLists([name]);
+  }
+  function nextSequence(name) { requestSequence[name] = (requestSequence[name] || 0) + 1; return requestSequence[name]; }
+  function loadList(name) {
+    const seq = nextSequence(name);
+    call(name,{},result => { if (requestSequence[name] === seq) applyList(name,result); });
+  }
+  function refresh() {
+    if (!account || account.status !== 'active') return;
+    const names = account.role === 'administrator' ? ['schools','librarians'] : account.role === 'librarian' ? ['classrooms','students'] : [];
+    if (!names.length) return;
+    const versions = {}; names.forEach(name => { versions[name] = nextSequence(name); });
+    call('dashboard',{},result => { names.forEach(name => { if (requestSequence[name] === versions[name]) applyList(name,result[name]); }); });
+  }
+  document.querySelectorAll('[data-language]').forEach(button => button.addEventListener('click', renderDemo));
+  $('register-open').addEventListener('click', () => { registering = true; renderDemo(); refreshRegistration(''); });
+  $('register-cancel').addEventListener('click', () => { if ($('register-cancel').disabled) return; registrationEpoch++; registering = false; registration.reset(); renderDemo(); });
+  field(registration,'school_id').addEventListener('change', event => refreshRegistration(event.target.value));
+  registration.addEventListener('submit', event => {
+    event.preventDefault(); const button = registration.querySelector('button[type=submit]'); if (button.disabled) return; button.disabled = true; $('register-cancel').disabled = true; message.textContent = '';
+    const data = Object.fromEntries(new FormData(registration));
+    rpc('registerStudent',[data],() => { button.disabled = false; $('register-cancel').disabled = false; registrationEpoch++; registration.reset(); registering = false; renderDemo(); showMessage('registered'); }, e => { button.disabled = false; $('register-cancel').disabled = false; field(registration,'password').value = ''; field(registration,'password_confirmation').value = ''; fail(e); });
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault(); const button = form.querySelector('button'); if (button.disabled || logoutPending) return; button.disabled = true; $('register-open').disabled = true; message.textContent = ''; const epoch = ++authEpoch;
+    rpc('accountLogin',[field(form,'login').value,field(form,'password').value],result => {
+      if (epoch !== authEpoch) return;
+      try { localStorage.setItem(tokenKey,result.token); } catch (_) { rpc('accountLogout',[result.token],()=>{},()=>{}); button.disabled = false; $('register-open').disabled = false; form.reset(); showMessage('storage'); return; }
+      button.disabled = false; $('register-open').disabled = false; registrationEpoch++; registering = false; token = result.token; account = result; cached = {}; requestSequence = Object.create(null); form.reset(); renderDemo(); refresh();
+    }, e => { if (epoch !== authEpoch) return; button.disabled = false; $('register-open').disabled = false; field(form,'password').value = ''; fail(e); });
+  });
+  [['school-form','createSchool','schools'],['librarian-form','createLibrarian','librarians'],['classroom-form','createClassroom','classrooms']].forEach(([id,action,list]) => {
+    const target = $(id); target.addEventListener('submit', event => {
+      event.preventDefault(); const button = target.querySelector('button[type=submit], button:not([type])'); if (button.disabled || busyForms.has(id) || logoutPending || !account) return; button.disabled = true; busyForms.add(id); showLoading(); message.textContent = '';
+      call(action,Object.fromEntries(new FormData(target)),() => { busyForms.delete(id); showLoading(); button.disabled = false; target.reset(); showMessage('success'); loadList(list); }, e => { busyForms.delete(id); showLoading(); button.disabled = false; if (id === 'librarian-form') field(target,'password').value = ''; fail(e); }, () => { busyForms.delete(id); button.disabled = false; if (id === 'librarian-form') field(target,'password').value = ''; showLoading(); if (!logoutPending) loadList(list); });
+    });
+  });
+  $('demo-logout').addEventListener('click', () => {
+    const button = $('demo-logout'); if (button.disabled || !account) return; button.disabled = true; logoutPending = true; const epoch = ++authEpoch;
+    pending.clear(); showLoading();
+    rpc('accountLogout',[token],() => { if (epoch !== authEpoch) return; button.disabled = false; logoutPending = false; token = ''; account = null; cached = {}; requestSequence = Object.create(null); busyRows.clear(); busyForms.clear();
+      ['school-form','librarian-form','classroom-form'].forEach(id => { const f = $(id); f.reset(); f.querySelector('button[type=submit], button:not([type])').disabled = false; });
+      try { localStorage.removeItem(tokenKey); } catch (_) { showMessage('storage'); } renderDemo();
+    }, e => { if (epoch !== authEpoch) return; button.disabled = false; logoutPending = false; fail(e); renderLists(); refresh(); });
+  });
   let savedLanguage = 'kk';
   try { savedLanguage = localStorage.getItem('smartkitap-language') || 'kk'; } catch (_) { /* Default remains Kazakh. */ }
-  setLanguage(savedLanguage);
+  setLanguage(savedLanguage); renderDemo();
+  let savedToken = '';
+  try { savedToken = localStorage.getItem(tokenKey) || ''; } catch (_) { /* Login reports unavailable storage. */ }
+  if (savedToken && typeof google !== 'undefined' && google.script) {
+    const button = form.querySelector('button'), epoch = ++authEpoch; button.disabled = true; $('register-open').disabled = true;
+    rpc('accountSession',[savedToken],session => { if (epoch !== authEpoch) return; button.disabled = false; $('register-open').disabled = false; registrationEpoch++; registering = false; token = savedToken; account = session; renderDemo(); refresh(); }, error => {
+      if (epoch !== authEpoch) return; button.disabled = false; $('register-open').disabled = false; if (/AUTH_REQUIRED/.test(String(error && error.message || error || ''))) { try { localStorage.removeItem(tokenKey); } catch (_) {} } fail(error);
+    });
+  }
 })();
 </script>

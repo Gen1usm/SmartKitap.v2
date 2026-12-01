@@ -50,7 +50,11 @@ test('preview resolves the actual static parts and contains no user records', ()
   assert.match(html, /Әр оқулық өз орнында/);
   assert.match(html, /<symbol id="icon-house"/);
   assert.doesNotMatch(html, /<\?!=/);
-  assert.doesNotMatch(html, /(?:SpreadsheetApp|google\.script\.run|<form\b)/);
+  assert.doesNotMatch(html, /SpreadsheetApp|DEMO_SESSION_SECRET|\$2[aby]\$\d\d\$/);
+  assert.match(html, /<form id="demo-login" autocomplete="off">/);
+  assert.match(html, /name="password" type="password"/);
+  assert.match(html, /rpc\('accountLogin'/);
+  assert.match(html, /rpc\('registerStudent'/);
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   assert.equal(scripts.length, 1);
   assert.doesNotThrow(() => new vm.Script(scripts[0][1]));
@@ -64,15 +68,20 @@ test('all translated text and accessibility labels exist in both dictionaries', 
     const isAria = match[0].startsWith('data-i18n-aria');
     nodes.push({ dataset: isAria ? { i18nAria: match[1] } : { i18n: match[1] }, setAttribute(name, value) { this[name] = value; } });
   }
-  const buttons = ['kk', 'ru'].map(language => ({ dataset: { language }, setAttribute(name, value) { this[name] = value; }, addEventListener(name, callback) { this.click = callback; } }));
+  const demoNodes = [...html.matchAll(/data-demo="([^"]+)"/g)].map(match => ({dataset: {demo: match[1]}}));
+  const buttons = ['kk', 'ru'].map(language => ({ dataset: { language }, listeners: [], setAttribute(name, value) { this[name] = value; }, addEventListener(name, callback) { this.listeners.push(callback); }, click() { this.listeners.forEach(callback => callback()); } }));
+  const element = () => ({addEventListener() {}, replaceChildren() {}, appendChild() {}, elements: {namedItem() {return element();}}});
+  const ids = Object.fromEntries(['demo-login', 'demo-dashboard', 'demo-error', 'demo-role', 'demo-logout', 'account-loading', 'register-form', 'register-open', 'register-cancel', 'account-status', 'admin-panel', 'librarian-panel', 'school-form', 'librarian-form', 'classroom-form', 'schools-list', 'librarians-list', 'classes-list', 'students-list'].map(id => [id, element()]));
   const document = {
     documentElement: {},
     querySelector() { return null; },
+    getElementById(id) { return ids[id]; },
     addEventListener() {},
     querySelectorAll(selector) {
       if (selector === '[data-i18n]') return nodes.filter(node => node.dataset.i18n);
       if (selector === '[data-i18n-aria]') return nodes.filter(node => node.dataset.i18nAria);
       if (selector === '[data-language]') return buttons;
+      if (selector === '[data-demo]') return demoNodes;
       return [];
     }
   };
@@ -82,6 +91,7 @@ test('all translated text and accessibility labels exist in both dictionaries', 
     buttons.find(button => button.dataset.language === language).click();
     assert.equal(document.documentElement.lang, language);
     for (const node of nodes) assert.ok(node.textContent || node['aria-label'], `missing ${language}: ${JSON.stringify(node.dataset)}`);
+    for (const node of demoNodes) assert.ok(node.textContent && !node.textContent.includes('?'), `missing demo translation ${language}: ${node.dataset.demo}`);
     assert.equal(buttons.find(button => button.dataset.language === language)['aria-pressed'], 'true');
   }
 });
