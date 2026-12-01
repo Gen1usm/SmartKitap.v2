@@ -18,3 +18,4 @@ private_media/
 media/
 node_modules/
 .clasprc.json
+.clasp.json
