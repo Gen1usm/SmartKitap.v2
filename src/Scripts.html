@@ -1,0 +1,77 @@
+<script>
+(() => {
+  'use strict';
+  const translations = {
+    kk: {
+      skip: 'Негізгі мазмұнға өту', brandSubtitle: 'Мектеп оқулықтарының есебі', navigation: 'Негізгі навигация',
+      navHome: 'Басты бет', navHow: 'Қалай жұмыс істейді', navStatus: 'Жоба туралы', motto: 'Білімге жол кітаптан басталады.',
+      menu: 'Мәзір', topLabel: 'Мектеп кітапханасы', topTitle: 'Оқулықтар әлемі', topStatus: 'Шолу нұсқасы', language: 'Тілді таңдау',
+      heroEyebrow: 'МЕКТЕП КІТАПХАНАСЫНА АРНАЛҒАН', heroTitle: 'Әр оқулық өз орнында', heroDescription: 'Оқулықтарды есепке алу, оқушыға беру және қайтару — бір жүйеде.', heroAction: 'Толығырақ білу',
+      introKicker: 'SMARTKITAP МҮМКІНДІКТЕРІ', introTitle: 'Мектеп кітапханасына ыңғайлы', introDescription: 'Оқушы мен кітапханашыға арналған ортақ жұмыс кеңістігі.', planned: 'Жоспарланған мүмкіндіктер',
+      featureOneTitle: 'Оқулықтар есебі', featureOneText: 'Әр басылым мен оның жеке даналарын бір жерде тіркеу.', featureOneCaption: 'Басылым + дана нөмірі',
+      featureTwoTitle: 'Оқушы кабинеті', featureTwoText: 'Алынған оқулықтарды тіркеу және өтінімді растауға жіберу.', featureTwoCaption: 'Оқушыға ыңғайлы',
+      featureThreeTitle: 'Кітапхана бақылауы', featureThreeText: 'Берілген және қайтарылған оқулықтардың тарихын сақтау.', featureThreeCaption: 'Бірізді тарих',
+      processKicker: 'ҚАРАПАЙЫМ ӘРІ ТҮСІНІКТІ', processTitle: 'Бұл қалай жұмыс істейді?', stepOneTitle: 'Басылымды анықтау', stepOneText: 'Ортақ QR арқылы оқулықтың басылымын ашу.', stepTwoTitle: 'Дана нөмірін енгізу', stepTwoText: 'Әр оқулықтың өз нөмірімен нақты дананы табу.', stepThreeTitle: 'Кітапханашы растайды', stepThreeText: 'Берілім расталғаннан кейін оқулық оқушыға тіркеледі.',
+      statusKicker: 'ЖОБА МӘРТЕБЕСІ', statusTitle: 'Алғашқы қадам', statusText: 'Бұл — интерфейстің бастапқы нұсқасы. Кіру, деректер және оқулықтарды есепке алу әзірге қолжетімсіз.', statusBadge: 'Әзірлену үстінде', footer: 'Мектеп кітапханасына арналған ақпараттық жүйе'
+    },
+    ru: {
+      skip: 'Перейти к основному содержимому', brandSubtitle: 'Учёт школьных учебников', navigation: 'Основная навигация',
+      navHome: 'Главная', navHow: 'Как это работает', navStatus: 'О проекте', motto: 'Путь к знаниям начинается с книги.',
+      menu: 'Меню', topLabel: 'Школьная библиотека', topTitle: 'Мир учебников', topStatus: 'Обзорная версия', language: 'Выбор языка',
+      heroEyebrow: 'ДЛЯ ШКОЛЬНОЙ БИБЛИОТЕКИ', heroTitle: 'Каждый учебник на своём месте', heroDescription: 'Учёт учебников, выдача ученикам и возврат — в одной системе.', heroAction: 'Узнать больше',
+      introKicker: 'ВОЗМОЖНОСТИ SMARTKITAP', introTitle: 'Удобно для школьной библиотеки', introDescription: 'Общее рабочее пространство для ученика и библиотекаря.', planned: 'Запланированные возможности',
+      featureOneTitle: 'Учёт учебников', featureOneText: 'Регистрация каждого издания и его физических экземпляров.', featureOneCaption: 'Издание + номер экземпляра',
+      featureTwoTitle: 'Кабинет ученика', featureTwoText: 'Регистрация полученных учебников и отправка заявки на подтверждение.', featureTwoCaption: 'Удобно ученику',
+      featureThreeTitle: 'Контроль библиотеки', featureThreeText: 'Сохранение истории выдачи и возврата учебников.', featureThreeCaption: 'История экземпляра',
+      processKicker: 'ПРОСТО И ПОНЯТНО', processTitle: 'Как это работает?', stepOneTitle: 'Определить издание', stepOneText: 'Открыть издание учебника по общему QR-коду.', stepTwoTitle: 'Ввести номер экземпляра', stepTwoText: 'Найти конкретный учебник по его номеру.', stepThreeTitle: 'Подтверждение библиотекаря', stepThreeText: 'После подтверждения выдачи учебник закрепляется за учеником.',
+      statusKicker: 'СТАТУС ПРОЕКТА', statusTitle: 'Первый шаг', statusText: 'Это начальная версия интерфейса. Вход, данные и учёт учебников пока недоступны.', statusBadge: 'В разработке', footer: 'Информационная система школьной библиотеки'
+    }
+  };
+
+  function setLanguage(language) {
+    const selected = Object.hasOwn(translations, language) ? language : 'kk';
+    document.documentElement.lang = selected;
+    document.querySelectorAll('[data-i18n]').forEach(element => {
+      element.textContent = translations[selected][element.dataset.i18n];
+    });
+    document.querySelectorAll('[data-i18n-aria]').forEach(element => {
+      element.setAttribute('aria-label', translations[selected][element.dataset.i18nAria]);
+    });
+    document.querySelectorAll('[data-language]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.language === selected));
+    });
+    try { localStorage.setItem('smartkitap-language', selected); } catch (_) { /* Storage may be unavailable in an iframe. */ }
+  }
+
+  document.querySelectorAll('[data-language]').forEach(button => {
+    button.addEventListener('click', () => setLanguage(button.dataset.language));
+  });
+  document.querySelectorAll('.mobile-menu nav a').forEach(link => {
+    link.addEventListener('click', () => { link.closest('details').open = false; });
+  });
+  const mobileMenu = document.querySelector('.mobile-menu');
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && mobileMenu && mobileMenu.open) {
+      mobileMenu.open = false;
+      mobileMenu.querySelector('summary').focus();
+    }
+  });
+  document.addEventListener('click', event => {
+    if (mobileMenu && mobileMenu.open && !mobileMenu.contains(event.target)) mobileMenu.open = false;
+  });
+  // HTML Service runs inside an iframe with base target="_top". Keep section
+  // navigation in the current document instead of navigating the outer frame.
+  document.querySelectorAll('a[href^="#"]').forEach(link => {
+    link.addEventListener('click', event => {
+      const target = document.getElementById(link.getAttribute('href').slice(1));
+      if (!target) return;
+      event.preventDefault();
+      target.scrollIntoView();
+      if (link.classList.contains('skip-link')) target.focus({ preventScroll: true });
+    });
+  });
+  let savedLanguage = 'kk';
+  try { savedLanguage = localStorage.getItem('smartkitap-language') || 'kk'; } catch (_) { /* Default remains Kazakh. */ }
+  setLanguage(savedLanguage);
+})();
+</script>

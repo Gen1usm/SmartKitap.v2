@@ -1,0 +1,14 @@
+{
+  "name": "smartkitap-foundation",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local verification for the SmartKitap Apps Script foundation",
+  "scripts": {
+    "test": "node tests/foundation.test.cjs",
+    "preview": "node scripts/preview.cjs",
+    "test:browser": "node scripts/browser-check.cjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
