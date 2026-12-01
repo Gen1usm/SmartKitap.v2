@@ -1,5 +1,6 @@
 /** Sheets adapter. All values are stored in plain-text formatted cells. */
-function sheetsStore_(spreadsheet) {
+function sheetsStore_(spreadsheet, metrics) {
+  function measured(name) { if (metrics) metrics[name] = (metrics[name] || 0) + 1; }
   function sheet(name) { var s = spreadsheet.getSheetByName(name); if (!s) throw new Error('Missing sheet: ' + name); return s; }
   function columns(name) { if (!Object.prototype.hasOwnProperty.call(SCHEMA_TABLES_, name)) throw new Error('Unknown sheet'); return SCHEMA_TABLES_[name]; }
   function encode(value) {
@@ -14,13 +15,15 @@ function sheetsStore_(spreadsheet) {
       if (!s) return { exists: false, empty: true, headers: [] };
       var lastRow = s.getLastRow(), lastCol = s.getLastColumn();
       if (!lastRow && !lastCol) return { exists: true, empty: true, headers: [] };
+      measured('rangeRead');
       return { exists: true, empty: false, headers: s.getRange(1, 1, 1, Math.max(lastCol, 1)).getDisplayValues()[0] };
     },
     create: function(name) { spreadsheet.insertSheet(name); },
-    setHeaders: function(name, headers) { var s = sheet(name); s.getRange(1, 1, 1, headers.length).setNumberFormat('@').setValues([headers]); },
+    setHeaders: function(name, headers) { var s = sheet(name); measured('rangeWrite'); s.getRange(1, 1, 1, headers.length).setNumberFormat('@').setValues([headers]); },
     read: function(name) {
       var s = sheet(name), cols = columns(name), n = s.getLastRow() - 1;
       if (n <= 0) return [];
+      measured('rangeRead');
       return s.getRange(2, 1, n, cols.length).getDisplayValues().map(function(row) {
         var record = {};
         cols.forEach(function(c, i) { record[c] = decodeCell_(name, c, row[i]); });
@@ -30,21 +33,24 @@ function sheetsStore_(spreadsheet) {
     append: function(name, records) {
       if (!records.length) return;
       var s = sheet(name), cols = columns(name), values = records.map(function(r) { return cols.map(function(c) { return encode(r[c]); }); });
+      measured('rangeWrite');
       s.getRange(s.getLastRow() + 1, 1, values.length, cols.length).setNumberFormat('@').setValues(values);
     },
     replace: function(name, id, record) {
       var s = sheet(name), cols = columns(name), n = s.getLastRow() - 1;
       if (n < 1) throw new Error('Record not found');
+      measured('rangeRead');
       var ids = s.getRange(2, 1, n, 1).getDisplayValues();
       var matches = []; ids.forEach(function(row, i) { if (normalizeUuid_(decodeCell_(name, 'id', row[0])) === normalizeUuid_(id)) matches.push(i + 2); });
       if (matches.length !== 1) throw new Error('Record missing or duplicate ID');
+      measured('rangeWrite');
       s.getRange(matches[0], 1, 1, cols.length).setNumberFormat('@').setValues([cols.map(function(c) { return encode(record[c]); })]);
     }
   };
 }
 
 function database_() {
-  return repository_(sheetsStore_(SpreadsheetApp.openById(spreadsheetId_())), withScriptLock_);
+  return repository_(sheetsStore_(SpreadsheetApp.openById(spreadsheetId_())), withScriptLock_, true);
 }
 
 // Explicit editable fields; identifiers and historical links remain immutable.
@@ -60,8 +66,16 @@ var EDITABLE_FIELDS_ = {
   Operations: ['result_ids','stage','updated_at']
 };
 /** Internal repository: callers must authorize operations before invoking these methods. */
-function repository_(store, lock) {
-  function getAll(name) { if (!Object.prototype.hasOwnProperty.call(SCHEMA_TABLES_, name)) throw new Error('Unknown sheet'); return store.read(name).map(normalizeRecord_); }
+function repository_(store, lock, requestCache) {
+  var cache = Object.create(null);
+  function clearCache() { cache = Object.create(null); }
+  function getAll(name) {
+    if (!Object.prototype.hasOwnProperty.call(SCHEMA_TABLES_, name)) throw new Error('Unknown sheet');
+    if (!requestCache) return store.read(name).map(normalizeRecord_);
+    if (!Object.prototype.hasOwnProperty.call(cache, name)) cache[name] = store.read(name).map(normalizeRecord_);
+    // A caller must not be able to change the cached snapshot by mutation.
+    return cache[name].map(function(row) { return Object.assign({}, row); });
+  }
   function byIdFrom(read, name, id) { var rows = read(name).filter(function(r) { return r.id === normalizeUuid_(id); }); if (rows.length > 1) throw new Error('Duplicate ID'); return rows[0] || null; }
   function byId(name, id) { return byIdFrom(getAll, name, id); }
   function operationRead() {
@@ -89,18 +103,21 @@ function repository_(store, lock) {
       return matches;
     },
     insertMany: function(name, records) { return lock(function() {
+      clearCache(); // The lock may have been acquired after another writer changed data.
       if (name === 'SchemaMeta') throw new Error('Schema metadata is managed by setup');
       var staged = [], read = operationRead();
       records.forEach(function(input) { var r = validateRecord_(name, input, read, staged, null); staged.push(r); });
-      store.append(name, staged); return staged;
+      try { store.append(name, staged); return staged; } finally { delete cache[name]; }
     }); },
     insert: function(name, record) { return this.insertMany(name, [record])[0]; },
     update: function(name, id, changes) { return lock(function() {
+      clearCache();
       if (!Object.prototype.hasOwnProperty.call(EDITABLE_FIELDS_, name)) throw new Error('Sheet cannot be changed');
-      return updateWithFields(name, id, changes, EDITABLE_FIELDS_[name], operationRead());
+      try { return updateWithFields(name, id, changes, EDITABLE_FIELDS_[name], operationRead()); } finally { delete cache[name]; }
     }); },
     // Internal operation only. The caller must verify staff permissions and identity first.
     updateStudentLinks: function(id, changes) { return lock(function() {
+      clearCache();
       var read = operationRead(), old = byIdFrom(read, 'Students', id);
       if (!old) throw new Error('Record not found');
       Object.keys(changes).forEach(function(k) { if (['classroom_id', 'user_id'].indexOf(k) < 0) throw new Error('Field cannot be changed: ' + k); });
@@ -113,7 +130,7 @@ function repository_(store, lock) {
         var classroom = byIdFrom(read, 'Classrooms', changes.classroom_id);
         if (!classroom || !classroom.is_active || classroom.school_id !== old.school_id) throw new Error('Classroom is not active in this school');
       }
-      return updateWithFields('Students', id, changes, ['classroom_id', 'user_id'], read);
+      try { return updateWithFields('Students', id, changes, ['classroom_id', 'user_id'], read); } finally { delete cache.Students; }
     }); }
   };
 }

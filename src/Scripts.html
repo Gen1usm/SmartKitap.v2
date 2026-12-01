@@ -82,18 +82,31 @@
   };
   const $ = id => document.getElementById(id), text = key => (demoText[document.documentElement.lang] || demoText.kk)[key];
   const form = $('demo-login'), dashboard = $('demo-dashboard'), message = $('demo-error'), registration = $('register-form'), tokenKey = 'smartkitap-demo-session';
-  let token = '', account = null, registering = false, cached = {};
+  let token = '', account = null, registering = false, cached = {}, authEpoch = 0, registrationEpoch = 0, logoutPending = false;
+  let requestSequence = Object.create(null), pending = new Set(), nextPending = 0;
+  const busyRows = new Set(), busyForms = new Set();
   function field(formElement, name) { return formElement.elements.namedItem(name); }
   function showMessage(key) { message.textContent = text(key); }
   function fail(error) {
     const code = String(error && error.message || error || '');
     showMessage(/LOGIN_FAILED/.test(code) ? 'loginError' : /LOGIN_TAKEN/.test(code) ? 'taken' : /PASSWORD_MISMATCH/.test(code) ? 'mismatch' : /INVALID_/.test(code) ? 'invalid' : 'error');
   }
+  function showLoading() { $('account-loading').hidden = pending.size === 0; $('account-loading').textContent = pending.size ? text('loading') : ''; $('demo-logout').disabled = logoutPending; }
   function rpc(method, args, success, failure) {
-    if (typeof google === 'undefined' || !google.script) { (failure || fail)(); return; }
-    google.script.run.withSuccessHandler(success).withFailureHandler(failure || fail)[method](...args);
+    const id = ++nextPending; pending.add(id); showLoading();
+    const finish = callback => value => { pending.delete(id); showLoading(); callback(value); };
+    try {
+      if (typeof google === 'undefined' || !google.script) { finish(failure || fail)(); return; }
+      google.script.run.withSuccessHandler(finish(success)).withFailureHandler(finish(failure || fail))[method](...args);
+    } catch (e) { finish(failure || fail)(e); }
   }
-  function call(action, data, done, failure) { rpc('accountAction', [token,action,data || {}], done, failure); }
+  function call(action, data, done, failure, stale) {
+    if (!account || logoutPending) return;
+    const epoch = authEpoch, requestToken = token, requestAccount = account;
+    const current = () => epoch === authEpoch && token === requestToken && !!account && !logoutPending;
+    const cleanup = () => { if (stale && account === requestAccount && token === requestToken) stale(); };
+    rpc('accountAction', [requestToken,action,data || {}], result => { if (current()) done(result); else cleanup(); }, e => { if (current()) (failure || fail)(e); else cleanup(); });
+  }
   function renderDemo() {
     document.querySelectorAll('[data-demo]').forEach(el => { el.textContent = text(el.dataset.demo); });
     $('demo-role').textContent = account ? text(account.role) : '';
@@ -101,65 +114,83 @@
     form.hidden = !!account || registering; $('register-open').hidden = !!account || registering; registration.hidden = !registering || !!account;
     dashboard.hidden = !account; $('admin-panel').hidden = !account || account.role !== 'administrator' || account.status !== 'active';
     $('librarian-panel').hidden = !account || account.role !== 'librarian' || account.status !== 'active';
-    renderLists();
+    renderLists(); showLoading();
   }
   function optionList(select, items, label) {
-    select.replaceChildren();
+    const selected = select.value; select.replaceChildren();
     const empty = document.createElement('option'); empty.value = ''; empty.textContent = '—'; select.appendChild(empty);
     items.forEach(item => { const option = document.createElement('option'); option.value = item.id; option.textContent = label(item); select.appendChild(option); });
+    if (items.some(item => item.id === selected)) select.value = selected;
   }
-  function refreshRegistration(schoolId) { rpc('registrationOptions',[schoolId || ''], result => {
-    if (schoolId && field(registration,'school_id').value !== schoolId) return;
+  function refreshRegistration(schoolId) { const generation = ++registrationEpoch; rpc('registrationOptions',[schoolId || ''], result => {
+    if (!registering || generation !== registrationEpoch || (schoolId && field(registration,'school_id').value !== schoolId)) return;
     if (!schoolId) optionList(field(registration,'school_id'),result.schools,s => s.name);
     optionList(field(registration,'classroom_id'),result.classrooms,c => c.grade + ' ' + c.letter);
-  }); }
+  }, e => { if (registering && generation === registrationEpoch) fail(e); }); }
   function row(listId, label, buttons) {
     const li = document.createElement('li'); li.appendChild(document.createTextNode(label + ' '));
-    buttons.forEach(b => { const button = document.createElement('button'); button.type = 'button'; button.textContent = text(b.label); button.addEventListener('click', () => { button.disabled = true; showMessage('loading'); call(b.action,b.data,() => { showMessage('success'); refresh(); }, e => { button.disabled = false; fail(e); }); }); li.appendChild(button); });
+    buttons.forEach(b => { const button = document.createElement('button'), rowKey = b.data.student_id || b.data.user_id; button.type = 'button'; button.textContent = text(b.label); button.disabled = busyRows.has(rowKey); button.addEventListener('click', () => {
+      if (logoutPending || busyRows.has(rowKey)) return;
+      busyRows.add(rowKey); showLoading(); renderLists([listId === 'students-list' ? 'students' : 'librarians']); message.textContent = '';
+      const list = listId === 'students-list' ? 'students' : 'librarians';
+      call(b.action,b.data,() => { busyRows.delete(rowKey); showLoading(); showMessage('success'); loadList(list); }, e => { busyRows.delete(rowKey); showLoading(); renderLists([list]); fail(e); }, () => { busyRows.delete(rowKey); showLoading(); if (!logoutPending) { renderLists([list]); loadList(list); } });
+    }); li.appendChild(button); });
     $(listId).appendChild(li);
   }
-  function renderLists() {
-    ['schools-list','librarians-list','classes-list','students-list'].forEach(id => $(id).replaceChildren());
-    (cached.schools || []).forEach(s => row('schools-list',s.name,[]));
-    (cached.librarians || []).forEach(u => { const school = (cached.schools || []).find(s => s.id === u.school_id); row('librarians-list',u.first_name + ' ' + u.last_name + ' (' + u.login + ') — ' + (school ? school.name : '') + ' — ' + (text(u.status) || u.status),[{label:u.status === 'active' ? 'block':'activate',action:'librarianStatus',data:{user_id:u.id,status:u.status === 'active' ? 'blocked':'active'}}]); });
-    (cached.classrooms || []).forEach(c => row('classes-list',c.grade + ' ' + c.letter,[]));
-    (cached.students || []).forEach(s => { const classroom = (cached.classrooms || []).find(c => c.id === s.classroom_id); row('students-list',s.first_name + ' ' + s.last_name + (classroom ? ' — ' + classroom.grade + ' ' + classroom.letter : '') + ' — ' + (text(s.status) || s.status),s.status === 'pending' ? [{label:'approve',action:'approveStudent',data:{student_id:s.id}},{label:'reject',action:'rejectStudent',data:{student_id:s.id}}] : s.status === 'active' ? [{label:'block',action:'blockStudent',data:{student_id:s.id}}] : []); });
+  function renderLists(parts) {
+    const names = parts || ['schools','librarians','classrooms','students'];
+    if (names.includes('schools')) { $('schools-list').replaceChildren(); (cached.schools || []).forEach(s => row('schools-list',s.name,[])); }
+    if (names.includes('librarians')) { $('librarians-list').replaceChildren(); (cached.librarians || []).forEach(u => { const school = (cached.schools || []).find(s => s.id === u.school_id); row('librarians-list',u.first_name + ' ' + u.last_name + ' (' + u.login + ') — ' + (school ? school.name : '') + ' — ' + (text(u.status) || u.status),[{label:u.status === 'active' ? 'block':'activate',action:'librarianStatus',data:{user_id:u.id,status:u.status === 'active' ? 'blocked':'active'}}]); }); }
+    if (names.includes('classrooms')) { $('classes-list').replaceChildren(); (cached.classrooms || []).forEach(c => row('classes-list',c.grade + ' ' + c.letter,[])); }
+    if (names.includes('students')) { $('students-list').replaceChildren(); (cached.students || []).forEach(s => { const classroom = (cached.classrooms || []).find(c => c.id === s.classroom_id); row('students-list',s.first_name + ' ' + s.last_name + (classroom ? ' — ' + classroom.grade + ' ' + classroom.letter : '') + ' — ' + (text(s.status) || s.status),s.status === 'pending' ? [{label:'approve',action:'approveStudent',data:{student_id:s.id}},{label:'reject',action:'rejectStudent',data:{student_id:s.id}}] : s.status === 'active' ? [{label:'block',action:'blockStudent',data:{student_id:s.id}}] : []); }); }
+  }
+  function applyList(name, result) {
+    cached[name] = result;
+    if (name === 'schools') optionList(field($('librarian-form'),'school_id'),result.filter(s => s.is_active),s => s.name);
+    renderLists([name]);
+  }
+  function nextSequence(name) { requestSequence[name] = (requestSequence[name] || 0) + 1; return requestSequence[name]; }
+  function loadList(name) {
+    const seq = nextSequence(name);
+    call(name,{},result => { if (requestSequence[name] === seq) applyList(name,result); });
   }
   function refresh() {
     if (!account || account.status !== 'active') return;
-    if (account.role === 'administrator') {
-      call('schools',{},result => { cached.schools = result; optionList(field($('librarian-form'),'school_id'),result.filter(s => s.is_active),s => s.name); renderLists(); });
-      call('librarians',{},result => { cached.librarians = result; renderLists(); });
-    } else if (account.role === 'librarian') {
-      call('classrooms',{},result => { cached.classrooms = result; renderLists(); });
-      call('students',{},result => { cached.students = result; renderLists(); });
-    }
+    const names = account.role === 'administrator' ? ['schools','librarians'] : account.role === 'librarian' ? ['classrooms','students'] : [];
+    if (!names.length) return;
+    const versions = {}; names.forEach(name => { versions[name] = nextSequence(name); });
+    call('dashboard',{},result => { names.forEach(name => { if (requestSequence[name] === versions[name]) applyList(name,result[name]); }); });
   }
   document.querySelectorAll('[data-language]').forEach(button => button.addEventListener('click', renderDemo));
   $('register-open').addEventListener('click', () => { registering = true; renderDemo(); refreshRegistration(''); });
-  $('register-cancel').addEventListener('click', () => { registering = false; registration.reset(); renderDemo(); });
+  $('register-cancel').addEventListener('click', () => { if ($('register-cancel').disabled) return; registrationEpoch++; registering = false; registration.reset(); renderDemo(); });
   field(registration,'school_id').addEventListener('change', event => refreshRegistration(event.target.value));
   registration.addEventListener('submit', event => {
-    event.preventDefault(); const button = registration.querySelector('button[type=submit]'); button.disabled = true; showMessage('loading');
+    event.preventDefault(); const button = registration.querySelector('button[type=submit]'); if (button.disabled) return; button.disabled = true; $('register-cancel').disabled = true; message.textContent = '';
     const data = Object.fromEntries(new FormData(registration));
-    rpc('registerStudent',[data],() => { button.disabled = false; registration.reset(); registering = false; renderDemo(); showMessage('registered'); }, e => { button.disabled = false; field(registration,'password').value = ''; field(registration,'password_confirmation').value = ''; fail(e); });
+    rpc('registerStudent',[data],() => { button.disabled = false; $('register-cancel').disabled = false; registrationEpoch++; registration.reset(); registering = false; renderDemo(); showMessage('registered'); }, e => { button.disabled = false; $('register-cancel').disabled = false; field(registration,'password').value = ''; field(registration,'password_confirmation').value = ''; fail(e); });
   });
   form.addEventListener('submit', event => {
-    event.preventDefault(); const button = form.querySelector('button'); button.disabled = true; showMessage('loading');
+    event.preventDefault(); const button = form.querySelector('button'); if (button.disabled || logoutPending) return; button.disabled = true; $('register-open').disabled = true; message.textContent = ''; const epoch = ++authEpoch;
     rpc('accountLogin',[field(form,'login').value,field(form,'password').value],result => {
-      try { localStorage.setItem(tokenKey,result.token); } catch (_) { rpc('accountLogout',[result.token],()=>{}); button.disabled = false; form.reset(); showMessage('storage'); return; }
-      button.disabled = false; token = result.token; account = result; form.reset(); renderDemo(); refresh(); message.textContent = '';
-    }, e => { button.disabled = false; field(form,'password').value = ''; fail(e); });
+      if (epoch !== authEpoch) return;
+      try { localStorage.setItem(tokenKey,result.token); } catch (_) { rpc('accountLogout',[result.token],()=>{},()=>{}); button.disabled = false; $('register-open').disabled = false; form.reset(); showMessage('storage'); return; }
+      button.disabled = false; $('register-open').disabled = false; registrationEpoch++; registering = false; token = result.token; account = result; cached = {}; requestSequence = Object.create(null); form.reset(); renderDemo(); refresh();
+    }, e => { if (epoch !== authEpoch) return; button.disabled = false; $('register-open').disabled = false; field(form,'password').value = ''; fail(e); });
   });
-  [['school-form','createSchool'],['librarian-form','createLibrarian'],['classroom-form','createClassroom']].forEach(([id,action]) => {
+  [['school-form','createSchool','schools'],['librarian-form','createLibrarian','librarians'],['classroom-form','createClassroom','classrooms']].forEach(([id,action,list]) => {
     const target = $(id); target.addEventListener('submit', event => {
-      event.preventDefault(); const button = target.querySelector('button[type=submit], button:not([type])'); button.disabled = true; showMessage('loading');
-      call(action,Object.fromEntries(new FormData(target)),() => { button.disabled = false; target.reset(); showMessage('success'); refresh(); }, e => { button.disabled = false; if (id === 'librarian-form') field(target,'password').value = ''; fail(e); });
+      event.preventDefault(); const button = target.querySelector('button[type=submit], button:not([type])'); if (button.disabled || busyForms.has(id) || logoutPending || !account) return; button.disabled = true; busyForms.add(id); showLoading(); message.textContent = '';
+      call(action,Object.fromEntries(new FormData(target)),() => { busyForms.delete(id); showLoading(); button.disabled = false; target.reset(); showMessage('success'); loadList(list); }, e => { busyForms.delete(id); showLoading(); button.disabled = false; if (id === 'librarian-form') field(target,'password').value = ''; fail(e); }, () => { busyForms.delete(id); button.disabled = false; if (id === 'librarian-form') field(target,'password').value = ''; showLoading(); if (!logoutPending) loadList(list); });
     });
   });
   $('demo-logout').addEventListener('click', () => {
-    const button = $('demo-logout'); button.disabled = true;
-    rpc('accountLogout',[token],() => { button.disabled = false; token = ''; account = null; cached = {}; try { localStorage.removeItem(tokenKey); } catch (_) { showMessage('storage'); } renderDemo(); }, e => { button.disabled = false; fail(e); });
+    const button = $('demo-logout'); if (button.disabled || !account) return; button.disabled = true; logoutPending = true; const epoch = ++authEpoch;
+    pending.clear(); showLoading();
+    rpc('accountLogout',[token],() => { if (epoch !== authEpoch) return; button.disabled = false; logoutPending = false; token = ''; account = null; cached = {}; requestSequence = Object.create(null); busyRows.clear(); busyForms.clear();
+      ['school-form','librarian-form','classroom-form'].forEach(id => { const f = $(id); f.reset(); f.querySelector('button[type=submit], button:not([type])').disabled = false; });
+      try { localStorage.removeItem(tokenKey); } catch (_) { showMessage('storage'); } renderDemo();
+    }, e => { if (epoch !== authEpoch) return; button.disabled = false; logoutPending = false; fail(e); renderLists(); refresh(); });
   });
   let savedLanguage = 'kk';
   try { savedLanguage = localStorage.getItem('smartkitap-language') || 'kk'; } catch (_) { /* Default remains Kazakh. */ }
@@ -167,9 +198,9 @@
   let savedToken = '';
   try { savedToken = localStorage.getItem(tokenKey) || ''; } catch (_) { /* Login reports unavailable storage. */ }
   if (savedToken && typeof google !== 'undefined' && google.script) {
-    const button = form.querySelector('button'); button.disabled = true;
-    rpc('accountSession',[savedToken],session => { button.disabled = false; token = savedToken; account = session; renderDemo(); refresh(); }, error => {
-      button.disabled = false; if (/AUTH_REQUIRED/.test(String(error && error.message || error || ''))) { try { localStorage.removeItem(tokenKey); } catch (_) {} } fail(error);
+    const button = form.querySelector('button'), epoch = ++authEpoch; button.disabled = true; $('register-open').disabled = true;
+    rpc('accountSession',[savedToken],session => { if (epoch !== authEpoch) return; button.disabled = false; $('register-open').disabled = false; registrationEpoch++; registering = false; token = savedToken; account = session; renderDemo(); refresh(); }, error => {
+      if (epoch !== authEpoch) return; button.disabled = false; $('register-open').disabled = false; if (/AUTH_REQUIRED/.test(String(error && error.message || error || ''))) { try { localStorage.removeItem(tokenKey); } catch (_) {} } fail(error);
     });
   }
 })();

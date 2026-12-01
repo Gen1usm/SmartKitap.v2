@@ -78,8 +78,8 @@ async function run() {
       window.google = {script:{run:{
         withSuccessHandler(fn) { this.ok = fn; return this; },
         withFailureHandler(fn) { this.fail = fn; return this; },
-        accountLogin(login, password) { window.demoCalls.push(['login', login]); const ok=this.ok, fail=this.fail; queueMicrotask(() => password === 'fictional' ? ok({token:'mock-token',role:login==='pending'?'student':login,status:login==='pending'?'pending':'active'}) : fail()); },
-        accountAction(token, action, data) { window.demoCalls.push(['action', action]); const ok=this.ok; const result={schools:[{id:'school',name:'Test school',is_active:true}],librarians:[],classrooms:[{id:'class',grade:7,letter:'A'}],students:[{id:'student',first_name:'Test',last_name:'Pupil',classroom_id:'class',status:'pending'}]}; queueMicrotask(() => ok(result[action] || {})); },
+        accountLogin(login, password) { window.demoCalls.push(['login', login]); const ok=this.ok, fail=this.fail; window.demoRole=login; queueMicrotask(() => password === 'fictional' ? ok({token:'mock-token',role:login==='pending'?'student':login,status:login==='pending'?'pending':'active'}) : fail()); },
+        accountAction(token, action, data) { window.demoCalls.push(['action', action]); const ok=this.ok; const result={schools:[{id:'school',name:'Test school',is_active:true}],librarians:[],classrooms:[{id:'class',grade:7,letter:'A'}],students:[{id:'student',first_name:'Test',last_name:'Pupil',classroom_id:'class',status:'pending'}]}; if(action==='dashboard') result.dashboard=window.demoRole==='administrator'?{schools:result.schools,librarians:result.librarians}:{classrooms:result.classrooms,students:result.students}; if(action==='approveStudent' && window.holdApproval) { window.releaseApproval=()=>ok({}); return; } queueMicrotask(() => ok(result[action] || {})); },
         registrationOptions(school) { const ok=this.ok; queueMicrotask(() => ok({schools:[{id:'school',name:'Test school'}],classrooms:school?[{id:'class',grade:7,letter:'A'}]:[]})); },
         registerStudent(data) { window.demoCalls.push(['register',data.login]); const ok=this.ok; queueMicrotask(() => ok({status:'pending'})); },
         accountLogout(token) { window.demoCalls.push(['logout', token]); const ok=this.ok; queueMicrotask(ok); }
@@ -90,12 +90,23 @@ async function run() {
       assert.equal(await evaluate("document.querySelector('#demo-dashboard').hidden"), false);
       assert.equal(await evaluate("getComputedStyle(document.querySelector('#demo-login')).display"), 'none');
       if (role === 'administrator') {
+        assert.equal(await evaluate("window.demoCalls.filter(c => c[0] === 'action' && c[1] === 'dashboard').length"), 1);
         await evaluate("document.querySelector('#school-form').elements.name.value='Another school'; document.querySelector('#school-form').requestSubmit()");
+        assert.equal(await evaluate("window.demoCalls.filter(c => c[0] === 'action' && c[1] === 'schools').length"), 1);
+        assert.equal(await evaluate("window.demoCalls.filter(c => c[0] === 'action' && c[1] === 'librarians').length"), 0);
         await evaluate(`{ const f=document.querySelector('#librarian-form'); f.elements.first_name.value='Test'; f.elements.last_name.value='Librarian'; f.elements.school_id.value='school'; f.elements.login.value='lib'; f.elements.password.value='fictional'; f.requestSubmit(); }`);
+        assert.equal(await evaluate("window.demoCalls.filter(c => c[0] === 'action' && c[1] === 'librarians').length"), 1);
       }
       if (role === 'librarian') {
+        assert.equal(await evaluate("window.demoCalls.filter(c => c[0] === 'action' && c[1] === 'dashboard').length"), 2);
         await evaluate(`{ const f=document.querySelector('#classroom-form'); f.elements.grade.value='7'; f.elements.letter.value='B'; f.requestSubmit(); }`);
-        await evaluate("[...document.querySelectorAll('#students-list button')].find(b => b.textContent === 'Подтвердить').click()");
+        assert.equal(await evaluate("window.demoCalls.filter(c => c[0] === 'action' && c[1] === 'classrooms').length"), 1);
+        assert.equal(await evaluate("window.demoCalls.filter(c => c[0] === 'action' && c[1] === 'students').length"), 0);
+        await evaluate("window.holdApproval=true; const approve=[...document.querySelectorAll('#students-list button')].find(b => b.textContent === 'Подтвердить'); approve.click(); approve.click()");
+        assert.equal(await evaluate("window.demoCalls.filter(c => c[0] === 'action' && c[1] === 'approveStudent').length"), 1);
+        assert.equal(await evaluate("document.querySelector('#demo-logout').disabled"), false);
+        await evaluate("window.holdApproval=false; window.releaseApproval()");
+        assert.equal(await evaluate("window.demoCalls.filter(c => c[0] === 'action' && c[1] === 'students').length"), 1);
       }
       await evaluate("document.querySelector('#demo-logout').click()");
       assert.equal(await evaluate("document.querySelector('#demo-login').hidden"), false);

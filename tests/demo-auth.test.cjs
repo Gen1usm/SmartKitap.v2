@@ -53,6 +53,10 @@ test('bootstrap, roles, registration, approval, sessions and status use Sheets-b
   assert.throws(()=>s.bootstrap({login:'second',password:'fictional-password'}),/ADMIN_EXISTS/);
   assert.equal(s.action(x.admin,'schools',{}).length,2);
   assert.equal(s.action(x.admin,'librarians',{}).length,2);
+  const adminDashboard=s.action(x.admin,'dashboard',{});
+  assert.equal(adminDashboard.schools.length,2);
+  assert.equal(adminDashboard.librarians.length,2);
+  assert.equal(JSON.stringify(adminDashboard).includes('password_hash'),false);
   assert.equal(JSON.stringify(s.action(x.admin,'librarians',{})).includes('password_hash'),false);
   assert.throws(()=>s.action(x.admin,'createLibrarian',{login:'admin',password:'fictional-password',first_name:'X',last_name:'Y',school_id:x.a.id}),/LOGIN_TAKEN/);
   assert.equal(s.action(x.lib,'classrooms',{}).length,1);
@@ -71,9 +75,12 @@ test('bootstrap, roles, registration, approval, sessions and status use Sheets-b
   const token=s.login('pupil',data.password).token;
   assert.equal(s.session(token).status,'pending');
   assert.throws(()=>s.action(token,'students',{}),/ACCESS_DENIED/);
+  assert.throws(()=>s.action(token,'dashboard',{}),/ACCESS_DENIED/);
   const student=f.db.find('Students',{user_id:user.id})[0];
   assert.equal(JSON.stringify(s.action(x.lib,'students',{})).includes('password_hash'),false);
   assert.equal(s.action(x.other,'students',{}).length,0);
+  assert.equal(s.action(x.other,'dashboard',{}).students.length,0);
+  assert.equal(s.action(x.lib,'dashboard',{}).students.length,1);
   assert.throws(()=>s.action(x.other,'approveStudent',{student_id:student.id}),/ACCESS_DENIED/);
   assert.throws(()=>s.action(x.lib,'createLibrarian',{}),/ACCESS_DENIED/);
   assert.throws(()=>s.action(token,'schools',{}),/ACCESS_DENIED/);

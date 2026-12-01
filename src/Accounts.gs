@@ -1,4 +1,4 @@
-/** All calls to this service run under the script lock. */
+/** Mutating calls run under the script lock; each request has its own repository. */
 function accounts_(db, props, uuid, now) {
   function secret() {
     var value = props.getProperty('DEMO_SESSION_SECRET');
@@ -64,6 +64,18 @@ function accounts_(db, props, uuid, now) {
     if (!user || user.role !== 'student' || user.school_id !== actor.school_id) throw new Error('ACCESS_DENIED');
     return {student:student,user:user};
   }
+  function schoolsList() { return db.all('Schools').map(function(s) { return {id:s.id,name:s.name,is_active:s.is_active}; }); }
+  function librariansList() { return db.find('Users',{role:'librarian'}).map(function(x) { return {id:x.id,first_name:x.first_name,last_name:x.last_name,school_id:x.school_id,login:x.login,status:x.status}; }); }
+  function classroomsList(user) { return db.find('Classrooms',{school_id:user.school_id}).map(function(c) { return {id:c.id,grade:c.grade,letter:c.letter,is_active:c.is_active}; }); }
+  function studentsList(user) {
+    var users = new Map(), duplicates = new Set();
+    db.all('Users').forEach(function(entry) { if (users.has(entry.id)) duplicates.add(entry.id); else users.set(entry.id,entry); });
+    return db.find('Students',{school_id:user.school_id}).map(function(s) {
+      if (s.user_id && duplicates.has(s.user_id)) throw new Error('Duplicate ID');
+      var studentUser = s.user_id && users.get(s.user_id);
+      return {id:s.id,first_name:s.first_name,last_name:s.last_name,classroom_id:s.classroom_id,status:studentUser ? studentUser.status : s.status};
+    });
+  }
   return {
     bootstrap: function(data) {
       if (db.find('Users', {role:'administrator'}).length) throw new Error('ADMIN_EXISTS');
@@ -111,14 +123,16 @@ function accounts_(db, props, uuid, now) {
       if (action === 'profile') return summary(u);
       if (u.status !== 'active') throw new Error('ACCESS_DENIED');
       if (u.role === 'administrator') {
-        if (action === 'schools') return db.all('Schools').map(function(s) {return {id:s.id,name:s.name,is_active:s.is_active};});
+        if (action === 'dashboard') return {schools:schoolsList(),librarians:librariansList()};
+        if (action === 'schools') return schoolsList();
         if (action === 'createSchool') { var id = uuid(); return db.insert('Schools',{id:id,school_code:id,name:name(data.name),address:null,is_active:true,created_at:now()}); }
-        if (action === 'librarians') return db.find('Users',{role:'librarian'}).map(function(x) { return {id:x.id,first_name:x.first_name,last_name:x.last_name,school_id:x.school_id,login:x.login,status:x.status}; });
+        if (action === 'librarians') return librariansList();
         if (action === 'createLibrarian') { var s = db.findById('Schools',data.school_id); if (!s || !s.is_active) throw new Error('INVALID_SCHOOL'); return summary(newUser(data,'librarian',s.id,'active')); }
         if (action === 'librarianStatus') { var librarian = db.findById('Users',data.user_id); if (!librarian || librarian.role !== 'librarian' || ['active','blocked'].indexOf(data.status) < 0) throw new Error('ACCESS_DENIED'); db.update('Users',librarian.id,{status:data.status,updated_at:now()}); return {status:data.status}; }
       }
       if (u.role === 'librarian') {
-        if (action === 'classrooms') return db.find('Classrooms',{school_id:u.school_id}).map(function(c) {return {id:c.id,grade:c.grade,letter:c.letter,is_active:c.is_active};});
+        if (action === 'dashboard') return {classrooms:classroomsList(u),students:studentsList(u)};
+        if (action === 'classrooms') return classroomsList(u);
         if (action === 'createClassroom') {
           var grade = Number(data.grade), letter = name(data.letter);
           if (!Number.isInteger(grade) || grade < 1 || grade > 12 || letter.length > 10) throw new Error('INVALID_CLASS');
@@ -127,7 +141,7 @@ function accounts_(db, props, uuid, now) {
           if (typeof SpreadsheetApp !== 'undefined') SpreadsheetApp.flush();
           return db.insert('Classrooms',{id:uuid(),school_id:u.school_id,academic_year_id:year.id,grade:grade,letter:letter,is_active:true});
         }
-        if (action === 'students') return db.find('Students',{school_id:u.school_id}).map(function(s) { var studentUser = s.user_id && db.findById('Users',s.user_id); return {id:s.id,first_name:s.first_name,last_name:s.last_name,classroom_id:s.classroom_id,status:studentUser ? studentUser.status : s.status}; });
+        if (action === 'students') return studentsList(u);
         if (['approveStudent','rejectStudent','blockStudent'].indexOf(action) >= 0) {
           var target = targetStudent(u,data.student_id), approved = action === 'approveStudent';
           if ((action === 'approveStudent' || action === 'rejectStudent') && target.user.status !== 'pending') throw new Error('ACCESS_DENIED');
@@ -141,23 +155,55 @@ function accounts_(db, props, uuid, now) {
   };
 }
 
-function withAccounts_(operation) {
-  return withScriptLock_(function() {
-    var store = sheetsStore_(SpreadsheetApp.openById(spreadsheetId_()));
-    Object.keys(SCHEMA_TABLES_).forEach(function(name) {
-      var info = store.inspect(name), expected = SCHEMA_TABLES_[name];
+function withAccounts_(operation, readOnly, operationName) {
+  var started = Date.now(), counts = {sheetInspect:0,sheetRead:0,sheetAppend:0,sheetReplace:0,rangeRead:0,rangeWrite:0,propertyGet:0,propertySet:0,propertyDelete:0,readsByTable:{}};
+  var outcome = 'error';
+  function run() {
+    counts.propertyGet++; // spreadsheetId_ reads a single Script Property.
+    var raw = sheetsStore_(SpreadsheetApp.openById(spreadsheetId_()), counts);
+    var validated = Object.create(null);
+    function validate(name) {
+      if (validated[name]) return;
+      if (!Object.prototype.hasOwnProperty.call(SCHEMA_TABLES_, name)) throw new Error('Unknown sheet');
+      counts.sheetInspect++;
+      var info = raw.inspect(name), expected = SCHEMA_TABLES_[name];
       if (!info.exists || info.empty || info.headers.length !== expected.length || expected.some(function(header, i) { return info.headers[i] !== header; })) throw new Error('SCHEMA_MIGRATION_REQUIRED');
-    });
+      validated[name] = true;
+    }
+    var store = {
+      read: function(name) { validate(name); counts.sheetRead++; counts.readsByTable[name] = (counts.readsByTable[name] || 0) + 1; return raw.read(name); },
+      append: function(name, rows) { validate(name); counts.sheetAppend++; return raw.append(name, rows); },
+      replace: function(name, id, row) { validate(name); counts.sheetReplace++; return raw.replace(name, id, row); }
+    };
     var meta = store.read('SchemaMeta');
     if (meta.length !== 1 || meta[0].version !== SCHEMA_VERSION_) throw new Error('SCHEMA_MIGRATION_REQUIRED');
-    var db = repository_(store, function(fn) { return fn(); });
-    return operation(accounts_(db, PropertiesService.getScriptProperties(), function() { return Utilities.getUuid(); }, function() { return new Date().toISOString(); }));
-  });
+    var properties = PropertiesService.getScriptProperties();
+    var measuredProperties = {
+      getProperty: function(key) { counts.propertyGet++; return properties.getProperty(key); },
+      setProperty: function(key, value) { counts.propertySet++; return properties.setProperty(key, value); },
+      deleteProperty: function(key) { counts.propertyDelete++; return properties.deleteProperty(key); }
+    };
+    var db = repository_(store, function(fn) { return fn(); }, true);
+    return operation(accounts_(db, measuredProperties, function() { return Utilities.getUuid(); }, function() { return new Date().toISOString(); }));
+  }
+  try {
+    var result = readOnly ? run() : withScriptLock_(run);
+    outcome = 'ok';
+    return result;
+  } finally {
+    // Only fixed labels, aggregate counts and duration are logged; never arguments or errors.
+    try { console.info(JSON.stringify({event:'accounts_performance',operation:operationName || 'unknown',outcome:outcome,elapsedMs:Date.now()-started,storage:counts})); } catch (_) {}
+  }
 }
-function bootstrapAdministrator_(login, password) { return withAccounts_(function(s) { return s.bootstrap({login:login,password:password}); }); }
-function accountLogin(login, password) { return withAccounts_(function(s) { return s.login(login,password); }); }
-function accountSession(token) { return withAccounts_(function(s) { return s.session(token); }); }
-function accountLogout(token) { return withAccounts_(function(s) { return s.logout(token); }); }
-function registrationOptions(schoolId) { return withAccounts_(function(s) { return s.options(schoolId); }); }
-function registerStudent(data) { return withAccounts_(function(s) { return s.register(data); }); }
-function accountAction(token, action, data) { return withAccounts_(function(s) { return s.action(token,action,data); }); }
+function bootstrapAdministrator_(login, password) { return withAccounts_(function(s) { return s.bootstrap({login:login,password:password}); }, false, 'bootstrap'); }
+function accountLogin(login, password) { return withAccounts_(function(s) { return s.login(login,password); }, false, 'login'); }
+function accountSession(token) { return withAccounts_(function(s) { return s.session(token); }, true, 'session'); }
+function accountLogout(token) { return withAccounts_(function(s) { return s.logout(token); }, false, 'logout'); }
+function registrationOptions(schoolId) { return withAccounts_(function(s) { return s.options(schoolId); }, true, 'registrationOptions'); }
+function registerStudent(data) { return withAccounts_(function(s) { return s.register(data); }, false, 'registerStudent'); }
+function accountAction(token, action, data) {
+  var readActions = ['profile','dashboard','schools','librarians','classrooms','students'];
+  var writeActions = ['createSchool','createLibrarian','librarianStatus','createClassroom','approveStudent','rejectStudent','blockStudent'];
+  var known = readActions.concat(writeActions).indexOf(action) >= 0;
+  return withAccounts_(function(s) { return s.action(token,action,data); }, readActions.indexOf(action) >= 0, known ? 'action.' + action : 'action.unknown');
+}

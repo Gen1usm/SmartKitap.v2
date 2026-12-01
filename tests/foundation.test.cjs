@@ -71,7 +71,7 @@ test('all translated text and accessibility labels exist in both dictionaries', 
   const demoNodes = [...html.matchAll(/data-demo="([^"]+)"/g)].map(match => ({dataset: {demo: match[1]}}));
   const buttons = ['kk', 'ru'].map(language => ({ dataset: { language }, listeners: [], setAttribute(name, value) { this[name] = value; }, addEventListener(name, callback) { this.listeners.push(callback); }, click() { this.listeners.forEach(callback => callback()); } }));
   const element = () => ({addEventListener() {}, replaceChildren() {}, appendChild() {}, elements: {namedItem() {return element();}}});
-  const ids = Object.fromEntries(['demo-login', 'demo-dashboard', 'demo-error', 'demo-role', 'demo-logout', 'register-form', 'register-open', 'register-cancel', 'account-status', 'admin-panel', 'librarian-panel', 'school-form', 'librarian-form', 'classroom-form', 'schools-list', 'librarians-list', 'classes-list', 'students-list'].map(id => [id, element()]));
+  const ids = Object.fromEntries(['demo-login', 'demo-dashboard', 'demo-error', 'demo-role', 'demo-logout', 'account-loading', 'register-form', 'register-open', 'register-cancel', 'account-status', 'admin-panel', 'librarian-panel', 'school-form', 'librarian-form', 'classroom-form', 'schools-list', 'librarians-list', 'classes-list', 'students-list'].map(id => [id, element()]));
   const document = {
     documentElement: {},
     querySelector() { return null; },

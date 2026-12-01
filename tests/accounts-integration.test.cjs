@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
 test('Apps Script wrappers work with a simulated Sheets adapter and preserve v1 rows', () => {
   const sheets = {}, properties = new Map([['SPREADSHEET_ID','fictional-sheet'],['DEMO_SESSION_SECRET',crypto.randomBytes(32).toString('hex')]]);
   let seq = 0, locked = false;
+  const logs = [];
   const uuid = () => `00000000-0000-4000-8000-${String(++seq).padStart(12,'0')}`;
   function sheet() {
     const cells = [];
@@ -23,6 +24,7 @@ test('Apps Script wrappers work with a simulated Sheets adapter and preserve v1 
   }
   const spreadsheet={getSheetByName:name=>sheets[name]||null,insertSheet(name){sheets[name]=sheet();}};
   const c=vm.createContext({
+    console:{info:value=>logs.push(value)},
     SpreadsheetApp:{openById(id){assert.equal(id,'fictional-sheet');return spreadsheet;},flush(){}},
     LockService:{getScriptLock:()=>({waitLock(){assert.equal(locked,false);locked=true;},releaseLock(){assert.equal(locked,true);locked=false;}})},
     PropertiesService:{getScriptProperties:()=>({getProperty:k=>properties.get(k)||null,setProperty:(k,v)=>properties.set(k,v),deleteProperty:k=>properties.delete(k)})},
@@ -49,6 +51,16 @@ test('Apps Script wrappers work with a simulated Sheets adapter and preserve v1 
   c.registerStudent({first_name:'Imaginary',last_name:'Pupil',school_id:school.id,classroom_id:room.id,login:'pupil',password:'fictional-pupil-password',password_confirmation:'fictional-pupil-password'});
   const studentToken=c.accountLogin('pupil','fictional-pupil-password').token;
   assert.equal(c.accountSession(studentToken).status,'pending');
+  const dashboard=c.accountAction(lib,'dashboard',{});
+  assert.equal(dashboard.classrooms.length,1);
+  assert.equal(dashboard.students.length,1);
+  const measure=JSON.parse(logs.at(-1));
+  assert.equal(measure.storage.sheetInspect,5);
+  assert.equal(measure.storage.sheetRead,5);
+  assert.equal(measure.storage.rangeRead,10);
+  assert.equal(measure.storage.readsByTable.Users,1);
+  assert.equal(logs.at(-1).includes(lib),false);
+  assert.equal(logs.at(-1).includes('fictional-pupil-password'),false);
   const student=c.accountAction(lib,'students',{})[0];
   c.accountAction(lib,'approveStudent',{student_id:student.id});
   assert.equal(c.accountSession(studentToken).status,'active');
