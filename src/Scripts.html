@@ -29,6 +29,10 @@
       statusKicker: 'СТАТУС ПРОЕКТА', statusTitle: 'Первый шаг', statusText: 'Это начальная версия интерфейса. Вход, данные и учёт учебников пока недоступны.', statusBadge: 'В разработке', footer: 'Информационная система школьной библиотеки'
     }
   };
+  translations.kk.accountNav = 'Кіру';
+  translations.ru.accountNav = 'Вход';
+  translations.kk.statusText = 'Демонстрациялық кіру қолжетімді; деректер мен оқулықтарды есепке алу әзірге қолжетімсіз.';
+  translations.ru.statusText = 'Доступен демонстрационный вход; данные и учёт учебников пока недоступны.';
 
   function setLanguage(language) {
     const selected = Object.hasOwn(translations, language) ? language : 'kk';
@@ -72,8 +76,62 @@
       if (link.classList.contains('skip-link')) target.focus({ preventScroll: true });
     });
   });
+  const demoText = {
+    kk: {title:'Демонстрациялық кіру', login:'Логин', password:'Құпия сөз', enter:'Кіру', logout:'Шығу', description:'Демонстрациялық кабинет', administrator:'Әкімші кабинеті', librarian:'Кітапханашы кабинеті', student:'Оқушы кабинеті', error:'Әрекетті орындау мүмкін болмады. Қайталап көріңіз.', storage:'Браузерде сессияны сақтау мүмкін болмады.'},
+    ru: {title:'Демонстрационный вход', login:'Логин', password:'Пароль', enter:'Войти', logout:'Выйти', description:'Демонстрационный кабинет', administrator:'Кабинет администратора', librarian:'Кабинет библиотекаря', student:'Кабинет ученика', error:'Не удалось выполнить действие. Попробуйте ещё раз.', storage:'Не удалось сохранить сессию в браузере.'}
+  };
+  let demoRole = '', demoToken = '';
+  const tokenKey = 'smartkitap-demo-session';
+  const form = document.getElementById('demo-login'), dashboard = document.getElementById('demo-dashboard'), error = document.getElementById('demo-error');
+  function renderDemo() {
+    const t = demoText[document.documentElement.lang] || demoText.kk;
+    document.querySelectorAll('[data-demo]').forEach(el => { el.textContent = t[el.dataset.demo]; });
+    document.getElementById('demo-role').textContent = t[demoRole] || '';
+    form.hidden = Boolean(demoRole); dashboard.hidden = !demoRole;
+  }
+  document.querySelectorAll('[data-language]').forEach(button => button.addEventListener('click', renderDemo));
+  form.addEventListener('submit', event => {
+    event.preventDefault(); error.textContent = '';
+    if (typeof google === 'undefined' || !google.script) { error.textContent = demoText[document.documentElement.lang].error; return; }
+    const button = form.querySelector('button'); button.disabled = true;
+    const failed = () => { button.disabled = false; demoToken = ''; demoRole = ''; form.elements.namedItem('password').value = ''; renderDemo(); error.textContent = demoText[document.documentElement.lang].error; };
+    google.script.run.withSuccessHandler(result => {
+      google.script.run.withSuccessHandler(session => {
+        try { localStorage.setItem(tokenKey, result.token); } catch (_) {
+          google.script.run.demoLogout(result.token);
+          failed(); error.textContent = demoText[document.documentElement.lang].storage; return;
+        }
+        button.disabled = false; demoToken = result.token; demoRole = session.role; form.reset(); renderDemo();
+      }).withFailureHandler(failed).demoDashboard(result.token, result.role);
+    }).withFailureHandler(failed).demoLogin(form.elements.namedItem('login').value, form.elements.namedItem('password').value);
+  });
+  document.getElementById('demo-logout').addEventListener('click', () => {
+    const button = document.getElementById('demo-logout');
+    button.disabled = true;
+    google.script.run.withSuccessHandler(() => {
+      button.disabled = false; demoToken = ''; demoRole = ''; error.textContent = '';
+      try { localStorage.removeItem(tokenKey); } catch (_) { error.textContent = demoText[document.documentElement.lang].storage; }
+      renderDemo();
+    }).withFailureHandler(() => { button.disabled = false; error.textContent = demoText[document.documentElement.lang].error; }).demoLogout(demoToken);
+  });
   let savedLanguage = 'kk';
   try { savedLanguage = localStorage.getItem('smartkitap-language') || 'kk'; } catch (_) { /* Default remains Kazakh. */ }
   setLanguage(savedLanguage);
+  renderDemo();
+  let savedToken = '';
+  try { savedToken = localStorage.getItem(tokenKey) || ''; } catch (_) { /* Login will report unavailable storage. */ }
+  if (savedToken && typeof google !== 'undefined' && google.script) {
+    const button = form.querySelector('button');
+    button.disabled = true;
+    google.script.run.withSuccessHandler(session => {
+      button.disabled = false; demoToken = savedToken; demoRole = session.role; renderDemo();
+    }).withFailureHandler(failure => {
+      button.disabled = false;
+      if (failure && /AUTH_REQUIRED/.test(String(failure.message || failure))) {
+        try { localStorage.removeItem(tokenKey); } catch (_) { /* Server has already rejected it. */ }
+      }
+      error.textContent = demoText[document.documentElement.lang].error;
+    }).demoSession(savedToken);
+  }
 })();
 </script>

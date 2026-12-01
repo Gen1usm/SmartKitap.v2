@@ -71,6 +71,45 @@ async function run() {
     assert.equal(await evaluate("document.querySelector('#welcome-title').textContent"), 'Каждый учебник на своём месте');
     assert.equal(await evaluate("document.querySelector('[data-language=ru]').getAttribute('aria-pressed')"), 'true');
     assert.equal(await evaluate("localStorage.getItem('smartkitap-language')"), 'ru');
+    assert.equal(await evaluate("document.querySelector('[data-demo=title]').textContent"), 'Демонстрационный вход');
+    // The preview has no Apps Script backend. Exercise the UI against a small
+    // fake bridge; the separate server tests use the actual bcrypt and handlers.
+    await evaluate(`window.demoCalls = [];
+      window.google = {script:{run:{
+        withSuccessHandler(fn) { this.ok = fn; return this; },
+        withFailureHandler(fn) { this.fail = fn; return this; },
+        demoLogin(login, password) { window.demoCalls.push(['login', login]); const ok=this.ok, fail=this.fail; queueMicrotask(() => password === 'fictional' ? ok({token:'mock-token',role:login}) : fail()); },
+        demoDashboard(token, role) { window.demoCalls.push(['dashboard', role]); const ok=this.ok; queueMicrotask(() => ok({role,expiresAt:Date.now()+1800000})); },
+        demoLogout(token) { window.demoCalls.push(['logout', token]); const ok=this.ok; queueMicrotask(ok); }
+      }}}`);
+    for (const [role, label] of [['administrator', 'Кабинет администратора'], ['librarian', 'Кабинет библиотекаря'], ['student', 'Кабинет ученика']]) {
+      await evaluate(`document.querySelector('[name=login]').value = ${JSON.stringify(role)}; document.querySelector('[name=password]').value = 'fictional'; document.querySelector('#demo-login').requestSubmit()`);
+      assert.equal(await evaluate("document.querySelector('#demo-role').textContent"), label);
+      assert.equal(await evaluate("document.querySelector('#demo-dashboard').hidden"), false);
+      assert.equal(await evaluate("getComputedStyle(document.querySelector('#demo-login')).display"), 'none');
+      await evaluate("document.querySelector('#demo-logout').click()");
+      assert.equal(await evaluate("document.querySelector('#demo-login').hidden"), false);
+    }
+    await evaluate("document.querySelector('[name=login]').value='student'; document.querySelector('[name=password]').value='wrong'; document.querySelector('#demo-login').requestSubmit()");
+    assert.ok(await evaluate("document.querySelector('#demo-error').textContent"));
+    assert.equal(await evaluate("window.demoCalls.filter(c => c[0] === 'dashboard').length"), 3);
+    assert.equal(await evaluate("window.demoCalls.filter(c => c[0] === 'logout').length"), 3);
+    await evaluate("localStorage.setItem('smartkitap-demo-session', 'persistent-test-token')");
+    await send('Page.addScriptToEvaluateOnNewDocument', {source: `window.google={script:{run:{
+      withSuccessHandler(fn){this.ok=fn;return this},withFailureHandler(fn){this.fail=fn;return this},
+      demoSession(token){const done=this.ok;queueMicrotask(()=>done({role:'student'}))},
+      demoLogout(token){const done=this.ok;queueMicrotask(done)}
+    }}}`});
+    await send('Page.reload');
+    for (let i = 0; i < 100; i++) {
+      if (await evaluate("document.readyState === 'complete' && document.querySelector('#demo-role')?.textContent === 'Кабинет ученика'")) break;
+      await pause(100);
+      if (i === 99) throw new Error('Stored session was not restored after reload');
+    }
+    await evaluate("document.querySelector('#demo-logout').click()");
+    assert.equal(await evaluate("localStorage.getItem('smartkitap-demo-session')"), null);
+    console.log('PASS demo login, role views, errors and logout with a simulated Apps Script bridge');
+    console.log('PASS session restoration after reload and local token removal');
     await evaluate("document.querySelector('[data-language=kk]').click()");
     for (const width of [320, 375, 768, 1440]) {
       await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 760 });

@@ -75,14 +75,12 @@
         </section>
 
         <section id="account" class="ui-panel account-panel" aria-labelledby="account-title">
-          <p class="section-kicker" data-i18n="accountKicker">ЖЕКЕ КАБИНЕТ</p>
-          <h2 id="account-title" data-i18n="accountTitle">Кіру және тіркелу</h2>
-          <p data-i18n="accountUnavailable">Қауіпсіз кіру қызметі әлі бапталмаған. Кіру және тіркелу уақытша қолжетімсіз.</p>
-          <div class="account-actions">
-            <div><h3 data-i18n="signInTitle">Аккаунтқа кіру</h3><p data-i18n="signInText">Google арқылы кіру қызметі қосылғаннан кейін қолжетімді болады.</p><button class="btn btn-primary" type="button" disabled data-i18n="signInButton">Кіру</button></div>
-            <div><h3 data-i18n="registerTitle">Оқушы ретінде тіркелу</h3><p data-i18n="registerText">Тіркеуден кейін өтінімді кітапханашы растайды.</p><button class="btn btn-primary" type="button" disabled data-i18n="registerButton">Тіркелу</button></div>
-          </div>
-          <div class="account-help"><p data-i18n="pendingHelp">Растауды күту: тіркеу қосылғаннан кейін өтінім мәртебесі көрсетіледі.</p><p data-i18n="deniedHelp">Қолжетімділік берілмесе, мектеп кітапханашысына хабарласыңыз.</p><button type="button" class="account-logout" disabled data-i18n="signOutButton">Шығу</button></div>
+          <h2 id="account-title" data-demo="title"></h2>
+          <form id="demo-login" autocomplete="off"><label><span data-demo="login"></span> <input name="login" required autocomplete="off" maxlength="40"></label>
+          <label><span data-demo="password"></span> <input name="password" type="password" required autocomplete="off" maxlength="72"></label>
+          <button class="btn btn-primary" type="submit" data-demo="enter"></button></form>
+          <div id="demo-dashboard" hidden><h3 id="demo-role"></h3><p data-demo="description"></p><button class="btn" type="button" id="demo-logout" data-demo="logout"></button></div>
+          <p id="demo-error" role="alert"></p>
         </section>
         <div class="lower-grid">
           <section id="how-it-works" class="ui-panel process-panel" aria-labelledby="process-title">

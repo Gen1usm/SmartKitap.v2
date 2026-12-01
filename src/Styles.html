@@ -67,6 +67,11 @@
   .feature-caption { display: block; margin-top: 15px; color: #4A8060; font-size: 11px; font-weight: 600; }
   .lower-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(230px, 1fr); gap: 14px; margin-top: 22px; }
   .account-panel { margin-top: 22px; }
+  #demo-login { display: grid; gap: 12px; max-width: 360px; }
+  #demo-login[hidden] { display: none; }
+  #demo-login label { display: grid; gap: 4px; font-weight: 600; }
+  #demo-login input { min-width: 0; width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+  #demo-login .btn { justify-self: start; margin-top: 4px; border: 0; cursor: pointer; }
   .account-panel > p:not(.section-kicker), .account-actions p, .account-help { color: var(--muted); font-size: 13px; }
   .account-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
   .account-actions > div { padding: 18px; border: 1px solid var(--border); border-radius: 10px; }
