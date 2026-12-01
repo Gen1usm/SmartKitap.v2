@@ -66,6 +66,15 @@
   .feature-card p { min-height: 42px; margin: 0; color: #708078; font-size: 12px; line-height: 1.65; }
   .feature-caption { display: block; margin-top: 15px; color: #4A8060; font-size: 11px; font-weight: 600; }
   .lower-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(230px, 1fr); gap: 14px; margin-top: 22px; }
+  .account-panel { margin-top: 22px; }
+  .account-panel > p:not(.section-kicker), .account-actions p, .account-help { color: var(--muted); font-size: 13px; }
+  .account-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+  .account-actions > div { padding: 18px; border: 1px solid var(--border); border-radius: 10px; }
+  .account-actions h3 { margin: 0; font-size: 14px; }
+  .account-actions .btn { margin-top: 8px; }
+  .account-actions button:disabled, .account-logout:disabled { opacity: .55; cursor: not-allowed; }
+  .account-help { margin-top: 16px; }
+  .account-logout { padding: 0; border: 0; color: var(--primary-button); background: transparent; }
   .ui-panel { padding: 26px; }
   .panel-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
   .panel-icon { color: #588269; background: #F1F7F0; }
@@ -82,5 +91,6 @@
   @media (max-width: 1000px) { .sidebar { flex-basis: 185px; }.welcome-art { right: 1%; opacity: .65; }.welcome-copy { max-width: 65%; } }
   @media (max-width: 760px) { .sidebar { display: none; }.mobile-menu { display: block; }.topbar { min-height: 66px; padding: 10px 18px; }.topbar-start { gap: 8px; }.topbar-actions { gap: 10px; }.topbar-status { display: none; }.main-content { padding: 20px 18px 32px; }.welcome-banner { min-height: 270px; padding: 30px 25px; }.welcome-copy { max-width: 76%; }.welcome-art { right: -35px; width: 190px; opacity: .4; }.feature-grid { grid-template-columns: 1fr; }.feature-card { min-height: 0; }.feature-card p { min-height: 0; }.lower-grid { grid-template-columns: 1fr; }.introduction { align-items: start; flex-direction: column; gap: 10px; margin-top: 29px; }.ui-panel { padding: 22px; } }
   @media (max-width: 400px) { .topbar-title span { font-size: 10px; }.topbar-title strong { font-size: 12px; }.welcome-copy { max-width: 100%; }.welcome-art { opacity: .18; }.welcome-banner h1 { font-size: 30px; }.hero-description { font-size: 14px; } }
+  @media (max-width: 600px) { .account-actions { grid-template-columns: 1fr; } }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
