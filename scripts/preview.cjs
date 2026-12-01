@@ -7,7 +7,7 @@ const http = require('node:http');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..', 'src');
-const allowed = new Set(['Tokens', 'Styles', 'Scripts', 'Icons', 'Brand', 'Botanical', 'Qrcode', 'Catalog', 'CatalogStyles', 'CatalogScripts']);
+const allowed = new Set(['Tokens','Styles','Icons','Brand','Qrcode','CatalogStyles','AppStyles','AuthViews','AdminViews','LibraryViews','StudentViews','CatalogViews','CoreScripts','RouterScripts','AuthModule','AdminModule','LibraryModule','StudentModule','CatalogModule','QrModule','AppBoot']);
 
 function render(initialQr = '', invalidQr = false) {
   const safeQr = initialQr.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');

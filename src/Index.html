@@ -1,143 +1,44 @@
 <!DOCTYPE html>
 <html lang="kk">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0B382B">
-  <base target="_top">
-  <title>SmartKitap</title>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0B382B">
+  <base target="_top"><title>SmartKitap</title>
   <?!= include_('Tokens'); ?>
   <?!= include_('Styles'); ?>
   <?!= include_('CatalogStyles'); ?>
+  <?!= include_('AppStyles'); ?>
 </head>
 <body data-book="<?= initialQr ?>" data-book-invalid="<?= invalidQr ?>">
   <?!= include_('Icons'); ?>
-  <a class="skip-link" href="#main" data-i18n="skip">Негізгі мазмұнға өту</a>
   <div class="app-shell">
-    <aside class="sidebar" aria-label="SmartKitap">
-      <a class="brand" href="#overview" aria-label="SmartKitap">
-        <?!= include_('Brand'); ?>
-        <strong>SmartKitap</strong>
-        <span data-i18n="brandSubtitle">Мектеп оқулықтарының есебі</span>
-      </a>
-      <nav class="side-nav" aria-label="Негізгі навигация" data-i18n-aria="navigation">
-        <a class="nav-link active" href="#overview"><svg class="ui-icon" aria-hidden="true"><use href="#icon-house"></use></svg><span data-i18n="navHome">Басты бет</span></a>
-        <a class="nav-link" href="#how-it-works"><svg class="ui-icon" aria-hidden="true"><use href="#icon-book-open"></use></svg><span data-i18n="navHow">Қалай жұмыс істейді</span></a>
-        <a class="nav-link" href="#project-status"><svg class="ui-icon" aria-hidden="true"><use href="#icon-info"></use></svg><span data-i18n="navStatus">Жоба туралы</span></a>
-        <a class="nav-link" href="#account"><svg class="ui-icon" aria-hidden="true"><use href="#icon-users"></use></svg><span data-i18n="accountNav">Кіру және тіркелу</span></a>
-        <a class="nav-link" href="#catalog" data-catalog-open hidden><svg class="ui-icon" aria-hidden="true"><use href="#icon-book-open"></use></svg><span data-cat="catalog"></span></a>
-      </nav>
-      <div class="side-note">
-        <svg class="ui-icon" aria-hidden="true"><use href="#icon-leaf"></use></svg>
-        <p data-i18n="motto">Білімге жол<br>кітаптан басталады.</p>
-      </div>
+    <aside class="sidebar" id="app-sidebar" hidden>
+      <div class="brand"><?!= include_('Brand'); ?><strong>SmartKitap</strong></div>
+      <nav class="side-nav" id="desktop-nav" aria-label="SmartKitap"></nav>
     </aside>
-
     <div class="content-wrapper">
       <header class="topbar">
-        <div class="topbar-start">
-          <details class="mobile-menu">
-            <summary aria-label="Мәзір" data-i18n-aria="menu"><svg class="ui-icon" aria-hidden="true"><use href="#icon-menu"></use></svg></summary>
-            <nav aria-label="Негізгі навигация" data-i18n-aria="navigation">
-              <a href="#overview" data-i18n="navHome">Басты бет</a>
-              <a href="#how-it-works" data-i18n="navHow">Қалай жұмыс істейді</a>
-              <a href="#project-status" data-i18n="navStatus">Жоба туралы</a>
-              <a href="#account" data-i18n="accountNav">Кіру және тіркелу</a>
-              <a href="#catalog" data-catalog-open hidden data-cat="catalog"></a>
-            </nav>
-          </details>
-          <div class="topbar-title"><span data-i18n="topLabel">Мектеп кітапханасы</span><strong data-i18n="topTitle">Оқулықтар әлемі</strong></div>
-        </div>
-        <div class="topbar-actions">
-          <span class="topbar-status"><span class="status-dot"></span><span data-i18n="topStatus">Шолу нұсқасы</span></span>
-          <div class="language-switcher" role="group" aria-label="Тілді таңдау" data-i18n-aria="language">
-            <button type="button" data-language="kk" lang="kk" aria-label="Қазақша" aria-pressed="true">ҚАЗ</button><span aria-hidden="true">/</span><button type="button" data-language="ru" lang="ru" aria-label="Русский" aria-pressed="false">РУС</button>
-          </div>
-        </div>
+        <div class="topbar-start"><details class="mobile-menu" id="app-mobile" hidden><summary aria-label="Мәзір" data-aria="menu"><svg class="ui-icon" aria-hidden="true"><use href="#icon-menu"></use></svg></summary><nav id="mobile-nav" aria-label="SmartKitap"></nav></details><strong id="page-title">SmartKitap</strong></div>
+        <div class="topbar-actions"><div class="language-switcher" role="group" aria-label="Тілді таңдау" data-aria="chooseLanguage"><button type="button" data-language="kk" lang="kk">ҚАЗ</button><span aria-hidden="true">/</span><button type="button" data-language="ru" lang="ru">РУС</button></div><button id="app-logout" class="catalog-button" type="button" data-i18n="logout" hidden></button></div>
       </header>
-
-      <main id="main" class="main-content" tabindex="-1">
-        <section id="overview" class="welcome-banner" aria-labelledby="welcome-title">
-          <div class="welcome-copy">
-            <p class="eyebrow"><span class="eyebrow-dot"></span><span data-i18n="heroEyebrow">МЕКТЕП КІТАПХАНАСЫНА АРНАЛҒАН</span></p>
-            <h1 id="welcome-title" data-i18n="heroTitle">Әр оқулық өз орнында</h1>
-            <p class="hero-description" data-i18n="heroDescription">Оқулықтарды есепке алу, оқушыға беру және қайтару — бір жүйеде.</p>
-            <a class="btn btn-primary" href="#how-it-works"><span data-i18n="heroAction">Толығырақ білу</span><svg class="ui-icon" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></a>
-          </div>
-          <div class="welcome-art" aria-hidden="true"><div class="art-circle"></div><?!= include_('Botanical'); ?></div>
-        </section>
-
-        <section class="introduction" aria-labelledby="intro-title">
-          <div><p class="section-kicker" data-i18n="introKicker">SMARTKITAP МҮМКІНДІКТЕРІ</p><h2 id="intro-title" data-i18n="introTitle">Мектеп кітапханасына ыңғайлы</h2><p data-i18n="introDescription">Оқушы мен кітапханашыға арналған ортақ жұмыс кеңістігі.</p></div>
-          <span class="preview-label" data-i18n="planned">Жоспарланған мүмкіндіктер</span>
-        </section>
-        <section class="feature-grid" aria-label="Жоспарланған мүмкіндіктер" data-i18n-aria="planned">
-          <article class="feature-card"><div class="feature-icon mint"><svg class="ui-icon" aria-hidden="true"><use href="#icon-book-open"></use></svg></div><h3 data-i18n="featureOneTitle">Оқулықтар есебі</h3><p data-i18n="featureOneText">Әр басылым мен оның жеке даналарын бір жерде тіркеу.</p><span class="feature-caption" data-i18n="featureOneCaption">Басылым + дана нөмірі</span></article>
-          <article class="feature-card"><div class="feature-icon cream"><svg class="ui-icon" aria-hidden="true"><use href="#icon-users"></use></svg></div><h3 data-i18n="featureTwoTitle">Оқушы кабинеті</h3><p data-i18n="featureTwoText">Алынған оқулықтарды тіркеу және өтінімді растауға жіберу.</p><span class="feature-caption" data-i18n="featureTwoCaption">Оқушыға ыңғайлы</span></article>
-          <article class="feature-card"><div class="feature-icon blue"><svg class="ui-icon" aria-hidden="true"><use href="#icon-clipboard-list"></use></svg></div><h3 data-i18n="featureThreeTitle">Кітапхана бақылауы</h3><p data-i18n="featureThreeText">Берілген және қайтарылған оқулықтардың тарихын сақтау.</p><span class="feature-caption" data-i18n="featureThreeCaption">Бірізді тарих</span></article>
-        </section>
-
-        <section id="account" class="ui-panel account-panel" aria-labelledby="account-title">
-          <h2 id="account-title" data-demo="title"></h2>
-          <p id="book-gate" data-cat="signinBook" hidden></p>
-          <form id="demo-login" autocomplete="off"><label><span data-demo="login"></span> <input name="login" required autocomplete="off" maxlength="40"></label>
-          <label><span data-demo="password"></span> <input name="password" type="password" required autocomplete="off" maxlength="72"></label>
-          <button class="btn btn-primary" type="submit" data-demo="enter"></button></form>
-          <button class="btn" type="button" id="register-open" data-demo="register"></button>
-          <form id="register-form" class="account-form" autocomplete="off" hidden>
-            <h3 data-demo="register"></h3>
-            <label><span data-demo="first"></span><input name="first_name" required maxlength="80"></label>
-            <label><span data-demo="last"></span><input name="last_name" required maxlength="80"></label>
-            <label><span data-demo="school"></span><select name="school_id" required></select></label>
-            <label><span data-demo="classroom"></span><select name="classroom_id" required></select></label>
-            <label><span data-demo="login"></span><input name="login" required pattern="[a-z0-9_.-]{3,40}" autocomplete="off"></label>
-            <label><span data-demo="password"></span><input name="password" type="password" required minlength="8" autocomplete="off"></label>
-            <label><span data-demo="confirm"></span><input name="password_confirmation" type="password" required minlength="8" autocomplete="off"></label>
-            <button class="btn btn-primary" type="submit" data-demo="register"></button><button class="btn" type="button" id="register-cancel" data-demo="back"></button>
-          </form>
-          <div id="demo-dashboard" hidden><h3 id="demo-role"></h3><p id="account-status"></p>
-            <div id="admin-panel" hidden>
-              <form id="school-form" class="account-form"><h3 data-demo="createSchool"></h3><label><span data-demo="school"></span><input name="name" required maxlength="80"></label><button class="btn btn-primary" data-demo="create"></button></form>
-              <ul id="schools-list"></ul>
-              <form id="librarian-form" class="account-form" autocomplete="off"><h3 data-demo="createLibrarian"></h3>
-                <label><span data-demo="first"></span><input name="first_name" required maxlength="80"></label><label><span data-demo="last"></span><input name="last_name" required maxlength="80"></label>
-                <label><span data-demo="school"></span><select name="school_id" required></select></label><label><span data-demo="login"></span><input name="login" required pattern="[a-z0-9_.-]{3,40}" autocomplete="off"></label>
-                <label><span data-demo="password"></span><input name="password" type="password" required minlength="8" autocomplete="off"></label><button class="btn btn-primary" data-demo="create"></button>
-              </form><h3 data-demo="librarians"></h3><ul id="librarians-list"></ul>
-            </div>
-            <div id="librarian-panel" hidden>
-              <form id="classroom-form" class="account-form"><h3 data-demo="createClass"></h3><label><span data-demo="grade"></span><input name="grade" type="number" min="1" max="12" required></label><label><span data-demo="letter"></span><input name="letter" maxlength="10" required></label><button class="btn btn-primary" data-demo="create"></button></form>
-              <h3 data-demo="classes"></h3><ul id="classes-list"></ul><h3 data-demo="students"></h3><ul id="students-list"></ul>
-            </div>
-            <button class="btn" type="button" id="demo-logout" data-demo="logout"></button>
-          </div>
-          <p id="account-loading" role="status" aria-live="polite" hidden></p>
-          <p id="demo-error" role="status" aria-live="polite"></p>
-        </section>
-        <?!= include_('Catalog'); ?>
-        <div class="lower-grid">
-          <section id="how-it-works" class="ui-panel process-panel" aria-labelledby="process-title">
-            <div class="panel-heading"><div><p class="section-kicker" data-i18n="processKicker">ҚАРАПАЙЫМ ӘРІ ТҮСІНІКТІ</p><h2 id="process-title" data-i18n="processTitle">Бұл қалай жұмыс істейді?</h2></div><span class="panel-icon"><svg class="ui-icon" aria-hidden="true"><use href="#icon-layers"></use></svg></span></div>
-            <ol class="steps">
-              <li><span class="step-number">01</span><div><h3 data-i18n="stepOneTitle">Басылымды анықтау</h3><p data-i18n="stepOneText">Ортақ QR арқылы оқулықтың басылымын ашу.</p></div></li>
-              <li><span class="step-number">02</span><div><h3 data-i18n="stepTwoTitle">Дана нөмірін енгізу</h3><p data-i18n="stepTwoText">Әр оқулықтың өз нөмірімен нақты дананы табу.</p></div></li>
-              <li><span class="step-number">03</span><div><h3 data-i18n="stepThreeTitle">Кітапханашы растайды</h3><p data-i18n="stepThreeText">Берілім расталғаннан кейін оқулық оқушыға тіркеледі.</p></div></li>
-            </ol>
-          </section>
-          <section id="project-status" class="ui-panel status-panel" aria-labelledby="status-title">
-            <div class="status-illustration"><svg class="ui-icon" aria-hidden="true"><use href="#icon-book-open"></use></svg></div>
-            <p class="section-kicker" data-i18n="statusKicker">ЖОБА МӘРТЕБЕСІ</p><h2 id="status-title" data-i18n="statusTitle">Алғашқы қадам</h2>
-            <p data-i18n="statusText">Бұл — интерфейстің бастапқы нұсқасы. Кіру, деректер және оқулықтарды есепке алу әзірге қолжетімсіз.</p>
-            <span class="status-badge"><span class="status-dot"></span><span data-i18n="statusBadge">Әзірлену үстінде</span></span>
-          </section>
-        </div>
-      </main>
-      <footer class="app-footer"><span>SmartKitap</span><span data-i18n="footer">Мектеп кітапханасына арналған ақпараттық жүйе</span></footer>
+      <main id="app-view" class="main-content" tabindex="-1" aria-live="polite"></main>
     </div>
   </div>
   <div id="label-sheet" hidden></div>
+  <template id="brand-template"><?!= include_('Brand'); ?></template>
+  <?!= include_('AuthViews'); ?>
+  <?!= include_('AdminViews'); ?>
+  <?!= include_('LibraryViews'); ?>
+  <?!= include_('StudentViews'); ?>
+  <?!= include_('CatalogViews'); ?>
   <?!= include_('Qrcode'); ?>
-  <?!= include_('Scripts'); ?>
-  <?!= include_('CatalogScripts'); ?>
+  <?!= include_('CoreScripts'); ?>
+  <?!= include_('RouterScripts'); ?>
+  <?!= include_('AuthModule'); ?>
+  <?!= include_('AdminModule'); ?>
+  <?!= include_('LibraryModule'); ?>
+  <?!= include_('StudentModule'); ?>
+  <?!= include_('CatalogModule'); ?>
+  <?!= include_('QrModule'); ?>
+  <?!= include_('AppBoot'); ?>
 </body>
 </html>

@@ -1,0 +1,17 @@
+<style>
+  body[data-mode="guest"] .topbar { border:0; background:transparent; justify-content:flex-end; }
+  body[data-mode="guest"] .topbar-start { display:none; }
+  body[data-mode="guest"] .main-content { display:flex; justify-content:center; align-items:flex-start; }
+  .auth-card { width:min(100%,420px); padding:28px; border:1px solid var(--border); border-radius:16px; background:#fff; box-shadow:var(--shadow-card); }
+  .auth-logo { display:flex; align-items:center; gap:12px; color:var(--primary); font-size:22px; font-weight:700; margin-bottom:20px; }
+  .auth-logo svg { width:48px; height:48px; background:var(--primary); border-radius:12px; padding:6px; }
+  .module-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:20px; }
+  .module-heading h1 { margin:0; font-size:24px; color:var(--primary); }.module-panel { padding:24px; border:1px solid var(--border); border-radius:12px; background:#fff; }
+  .module-form { display:grid; gap:12px; max-width:480px; }.module-form label { display:grid; gap:4px; font-size:12px; font-weight:600; }
+  .module-form input,.module-form select { width:100%; min-width:0; min-height:40px; padding:9px 10px; border:1px solid var(--border); border-radius:8px; font:inherit; background:#fff; }
+  .module-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }.module-form .catalog-button { justify-self:start; }
+  .module-list { list-style:none; padding:0; margin:0; display:grid; gap:8px; }.module-list li { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:12px; border:1px solid var(--border); border-radius:8px; overflow-wrap:anywhere; }
+  .module-status { min-height:1.4em; color:var(--primary-button); }.module-error { color:var(--error-text); }.nav-link { cursor:pointer; }
+  .catalog { margin-top:0; }.book-editor,.book-detail,.qr-panel { margin-top:0; }.catalog .catalog-filters { margin-top:16px; }
+  @media(max-width:760px) { .module-panel,.auth-card { padding:20px; }.module-heading h1 { font-size:21px; }.topbar-actions { gap:6px; } }
+</style>

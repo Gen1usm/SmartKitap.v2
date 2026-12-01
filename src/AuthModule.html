@@ -1,0 +1,28 @@
+<script>
+(() => {
+  'use strict';
+  const A=window.SmartKitap;
+  A.modules.login=()=>{
+    const root=A.mount('login'),form=root.querySelector('#login-form'),button=form.querySelector('[type=submit]'),register=root.querySelector('[data-route=register]');
+    if(A.flash){A.message(root,A.flash);A.flash=null;}
+    if(A.pendingQr)root.querySelector('[data-qr-gate]').hidden=false;
+    form.addEventListener('submit',event=>{
+      event.preventDefault();if(button.disabled)return;button.disabled=true;register.disabled=true;A.message(root,'loading');
+      A.raw('accountLogin',[form.elements.login.value,form.elements.password.value],result=>{
+        try{localStorage.setItem('smartkitap-demo-session',result.token);}catch(_){A.raw('accountLogout',[result.token],()=>{},()=>{},{ignoreView:true});button.disabled=false;register.disabled=false;form.reset();A.message(root,'storage',true);return;}
+        A.authEpoch++;A.token=result.token;A.user={role:result.role,status:result.status};A.cache=Object.create(null);form.reset();A.afterAuth();
+      },error=>{button.disabled=false;register.disabled=false;form.elements.password.value='';A.message(root,A.errorKey(error),true);});
+    });
+  };
+  A.modules.register=()=>{
+    const root=A.mount('register'),form=root.querySelector('#register-form'),school=form.elements.school_id,room=form.elements.classroom_id,button=form.querySelector('[type=submit]');let seq=0;
+    function options(id){const current=++seq;A.message(root,'loading');A.raw('registrationOptions',[id||''],result=>{if(current!==seq)return;if(!id)A.optionList(school,result.schools,s=>s.name);A.optionList(room,result.classrooms,c=>c.grade+' '+c.letter);A.message(root,'');},e=>{if(current===seq)A.message(root,A.errorKey(e),true);});}
+    school.addEventListener('change',()=>options(school.value));options('');
+    form.addEventListener('submit',event=>{event.preventDefault();if(button.disabled)return;button.disabled=true;A.message(root,'saving');const data=Object.fromEntries(new FormData(form));A.raw('registerStudent',[data],()=>{form.reset();A.flash='registered';A.navigate({page:'login'});},e=>{button.disabled=false;form.elements.password.value='';form.elements.password_confirmation.value='';A.message(root,A.errorKey(e),true);});});
+  };
+  document.getElementById('app-logout').addEventListener('click',()=>{
+    const button=document.getElementById('app-logout');if(button.disabled||!A.user)return;button.disabled=true;
+    A.raw('accountLogout',[A.token],()=>{button.disabled=false;A.resetSession();A.clearPending();A.pendingQr=false;A.navigate({page:'login'},{replace:true});},()=>{button.disabled=false;},{ignoreView:true});
+  });
+})();
+</script>

@@ -1,0 +1,15 @@
+<script>
+(() => {
+  'use strict';const A=window.SmartKitap;
+  A.showQr=(root,book)=>{
+    const area=root.querySelector('[data-qr-area]');if(area.dataset.loading==='1')return;area.dataset.loading='1';A.message(root,'loading');
+    A.call('catalogQr',{id:book.id},result=>{area.dataset.loading='0';try{
+      const qr=qrcode(0,'M');qr.addData(result.url,'Byte');qr.make();const data=qr.createDataURL(6,24);area.replaceChildren();area.className='qr-panel';
+      const heading=document.createElement('h3');heading.dataset.i18n='qr';heading.textContent=A.t('qr');const img=document.createElement('img');img.alt='QR';img.src=data;const controls=document.createElement('div');controls.className='qr-controls';const download=document.createElement('a');download.className='catalog-button';download.href=data;download.download='smartkitap-qr.gif';download.dataset.i18n='download';download.textContent=A.t('download');const label=document.createElement('label'),span=document.createElement('span'),quantity=document.createElement('input');span.dataset.i18n='quantity';span.textContent=A.t('quantity');quantity.type='number';quantity.min='1';quantity.max='100';quantity.value='1';label.append(span,quantity);
+      const print=A.button('print',()=>{const count=Number(quantity.value);if(!Number.isInteger(count)||count<1||count>100){A.message(root,'countError',true);return;}const sheet=document.getElementById('label-sheet');sheet.replaceChildren();for(let i=0;i<count;i++){const item=document.createElement('div');item.className='print-label';const image=document.createElement('img');image.src=data;image.alt='QR';const brand=document.createElement('strong');brand.textContent='SmartKitap';const title=document.createElement('span');title.textContent=book.title;const grade=document.createElement('span');grade.textContent=A.t('grade')+': '+book.grade;const number=document.createElement('span');number.className='inventory-line';number.textContent=A.t('inventory')+': __________';item.append(image,brand,title,grade,number);sheet.appendChild(item);}sheet.hidden=false;window.print();},'primary');
+      print.dataset.i18n='print';print.disabled=true;img.onload=()=>{print.disabled=false;};img.onerror=()=>A.message(root,'error',true);controls.append(download,label,print);area.append(heading,img,controls);if(img.complete&&img.naturalWidth)print.disabled=false;A.message(root,'');
+    }catch(_){A.message(root,'error',true);}},e=>{area.dataset.loading='0';A.message(root,A.errorKey(e),true);});
+  };
+  window.addEventListener('afterprint',()=>{document.getElementById('label-sheet').hidden=true;});
+})();
+</script>

@@ -1,0 +1,66 @@
+<script>
+(() => {
+  'use strict';
+  const text = {
+    kk:{login:'Кіру',logout:'Шығу',register:'Оқушыны тіркеу',username:'Логин',password:'Құпия сөз',confirm:'Құпия сөзді қайталаңыз',first:'Аты',last:'Тегі',school:'Мектеп',schools:'Мектептер',librarians:'Кітапханашылар',classroom:'Сынып',classrooms:'Сыныптар',students:'Оқушылар және өтінімдер',profile:'Жеке кабинет',catalog:'Оқулықтар каталогы',createSchool:'Мектеп қосу',createLibrarian:'Кітапханашы қосу',createClass:'Сынып қосу',addBook:'Басылым қосу',title:'Оқулық атауы',author:'Автор',subject:'Пән',grade:'Сынып',letter:'Әрпі',language:'Оқыту тілі',publisher:'Баспа',year:'Шыққан жылы',cover:'Мұқаба URL',save:'Сақтау',back:'Артқа',edit:'Өзгерту',details:'Басылым туралы',search:'Іздеу',searchHint:'Атауы немесе авторы',reset:'Тазалау',all:'Барлығы',found:'Табылды',empty:'Деректер табылмады.',loading:'Жүктелуде…',saving:'Сақталуда…',saved:'Сақталды.',registered:'Өтінім жіберілді. Растауды күтіңіз.',pending:'Өтінім растауды күтуде.',active:'Белсенді',blocked:'Бұғатталған',administrator:'Әкімші',librarian:'Кітапханашы',student:'Оқушы',approve:'Растау',reject:'Қабылдамау',block:'Бұғаттау',activate:'Белсендіру',qr:'QR-код',download:'QR-ды сақтау',quantity:'Саны',print:'Этикеткаларды басып шығару',inventory:'Дана №',qrGate:'Оқулықты көру үшін кіріңіз.',notFound:'Бет немесе оқулық табылмады.',denied:'Бұл бетке кіруге рұқсат жоқ.',error:'Әрекетті орындау мүмкін болмады.',loginError:'Логин немесе құпия сөз қате.',taken:'Бұл логин бос емес.',mismatch:'Құпия сөздер сәйкес келмейді.',invalid:'Деректерді тексеріңіз.',urlError:'Қолданбаның жарияланған мекенжайы бапталмаған.',storage:'Браузерде сессияны сақтау мүмкін болмады.',countError:'Этикетка саны 1–100 аралығында болуы керек.'},
+    ru:{login:'Вход',logout:'Выйти',register:'Регистрация ученика',username:'Логин',password:'Пароль',confirm:'Подтвердите пароль',first:'Имя',last:'Фамилия',school:'Школа',schools:'Школы',librarians:'Библиотекари',classroom:'Класс',classrooms:'Классы',students:'Ученики и заявки',profile:'Личный кабинет',catalog:'Каталог учебников',createSchool:'Добавить школу',createLibrarian:'Добавить библиотекаря',createClass:'Добавить класс',addBook:'Добавить издание',title:'Название учебника',author:'Автор',subject:'Предмет',grade:'Класс',letter:'Буква',language:'Язык обучения',publisher:'Издательство',year:'Год издания',cover:'URL обложки',save:'Сохранить',back:'Назад',edit:'Редактировать',details:'Об издании',search:'Поиск',searchHint:'Название или автор',reset:'Сбросить',all:'Все',found:'Найдено',empty:'Данные не найдены.',loading:'Загрузка…',saving:'Сохранение…',saved:'Сохранено.',registered:'Заявка отправлена. Дождитесь подтверждения.',pending:'Заявка ожидает подтверждения.',active:'Активен',blocked:'Заблокирован',administrator:'Администратор',librarian:'Библиотекарь',student:'Ученик',approve:'Подтвердить',reject:'Отклонить',block:'Блокировать',activate:'Активировать',qr:'QR-код',download:'Сохранить QR',quantity:'Количество',print:'Печатать этикетки',inventory:'Экземпляр №',qrGate:'Войдите, чтобы открыть учебник.',notFound:'Страница или учебник не найдены.',denied:'Доступ к странице запрещён.',error:'Не удалось выполнить действие.',loginError:'Неверный логин или пароль.',taken:'Этот логин уже занят.',mismatch:'Пароли не совпадают.',invalid:'Проверьте введённые данные.',urlError:'Постоянный адрес приложения не настроен.',storage:'Не удалось сохранить сессию в браузере.',countError:'Количество этикеток должно быть от 1 до 100.'}
+  };
+  const A = window.SmartKitap = {user:null,token:'',viewEpoch:0,authEpoch:0,cache:Object.create(null),modules:Object.create(null),counts:Object.create(null),inflight:new Set(),route:null};
+  text.kk.menu='Мәзір';text.ru.menu='Меню';text.kk.chooseLanguage='Тілді таңдау';text.ru.chooseLanguage='Выбор языка';
+  A.t = key => (text[document.documentElement.lang] || text.kk)[key] || key;
+  A.$ = (selector, root=document) => root.querySelector(selector);
+  A.translate = root => {
+    root.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=A.t(el.dataset.i18n);});
+    root.querySelectorAll('[data-placeholder]').forEach(el=>{el.placeholder=A.t(el.dataset.placeholder);});
+    root.querySelectorAll('[data-aria]').forEach(el=>{el.setAttribute('aria-label',A.t(el.dataset.aria));});
+    root.querySelectorAll('[data-message-key]').forEach(el=>{el.textContent=el.dataset.messageKey?A.t(el.dataset.messageKey):'';});
+  };
+  A.errorKey = error => { const code=String(error && error.message || error || ''); return /LOGIN_FAILED/.test(code)?'loginError':/LOGIN_TAKEN/.test(code)?'taken':/PASSWORD_MISMATCH/.test(code)?'mismatch':/BOOK_NOT_FOUND/.test(code)?'notFound':/APP_URL_NOT_CONFIGURED/.test(code)?'urlError':/INVALID_/.test(code)?'invalid':/ACCESS_DENIED|AUTH_REQUIRED/.test(code)?'denied':'error'; };
+  A.message = (root,key,isError=false) => { const node=root.querySelector('[data-message]'); if(node){node.dataset.messageKey=key||'';node.textContent=key?A.t(key):'';node.classList.toggle('module-error',isError);} };
+  A.mount = id => {
+    const main=document.getElementById('app-view'), template=document.getElementById('view-'+id);
+    main.replaceChildren(template.content.cloneNode(true)); A.translate(main);
+    main.querySelectorAll('[data-brand]').forEach(el=>el.appendChild(document.getElementById('brand-template').content.cloneNode(true)));
+    main.focus({preventScroll:true}); return main;
+  };
+  A.raw = (method,args,success,failure,opts={}) => {
+    const view=A.viewEpoch, auth=A.authEpoch, route=A.route && A.route.page || 'startup';
+    const action=method==='accountAction'?args[1]:method, writes=['accountLogin','registerStudent','createSchool','createLibrarian','librarianStatus','createClassroom','approveStudent','rejectStudent','blockStudent','catalogCreate','catalogUpdate'];
+    const data=method==='accountAction'?args[2]||{}:{}, busyKey=writes.includes(action)?auth+':'+action+':'+(data.student_id||data.user_id||data.id||''):null;
+    if(busyKey&&A.inflight.has(busyKey)){if(failure)failure(new Error('OPERATION_IN_PROGRESS'));return;}
+    if(busyKey)A.inflight.add(busyKey);
+    const label=method==='accountAction' ? method+'.'+String(args[1]) : method;
+    A.counts[route] ||= Object.create(null); A.counts[route][label]=(A.counts[route][label]||0)+1;
+    const valid=()=> (opts.ignoreView || view===A.viewEpoch) && (opts.ignoreAuth || auth===A.authEpoch);
+    function staleMutation(){
+      if(auth!==A.authEpoch||method!=='accountAction')return;
+      const targets={createSchool:['schools'],createLibrarian:['librarians'],librarianStatus:['librarians'],createClassroom:['classrooms'],approveStudent:['students'],rejectStudent:['students'],blockStudent:['students'],catalogCreate:['books','selectedBook'],catalogUpdate:['books','selectedBook']};
+      const affected=targets[args[1]];if(!affected)return;affected.forEach(name=>{delete A.cache[name];});
+      const active=A.route&&A.route.page;if(affected.includes(active)||affected.includes('books')&&['catalog','book-details'].includes(active)||affected.includes('classrooms')&&active==='students')A.navigate(A.route,{noHistory:true});
+    }
+    const fail=e=>{if(busyKey)A.inflight.delete(busyKey);if(!valid()){staleMutation();return;}if(method==='accountAction' && /AUTH_REQUIRED/.test(String(e&&e.message||e||''))){const target=A.route;A.resetSession();A.navigate(target||{page:'login'},{replace:true});return;}if(failure)failure(e);};
+    try { if(typeof google==='undefined'||!google.script||!google.script.run){fail(new Error('UNAVAILABLE'));return;}
+      google.script.run.withSuccessHandler(result=>{if(busyKey)A.inflight.delete(busyKey);if(valid())success(result);else staleMutation();}).withFailureHandler(fail)[method](...args);
+    } catch(e){fail(e);}
+  };
+  A.call = (action,data,success,failure,opts) => A.raw('accountAction',[A.token,action,data||{}],success,failure,opts);
+  A.optionList = (select,items,label) => { select.replaceChildren(); const empty=document.createElement('option'); empty.value='';empty.textContent='—';select.appendChild(empty); items.forEach(item=>{const o=document.createElement('option');o.value=item.id;o.textContent=label(item);select.appendChild(o);}); };
+  A.button = (key,handler,kind='') => { const b=document.createElement('button');b.type='button';b.className='catalog-button '+kind;b.textContent=A.t(key);b.addEventListener('click',handler);return b; };
+  A.row = (list,label,buttons=[]) => {const li=document.createElement('li'), span=document.createElement('span'), actions=document.createElement('span');span.textContent=label;li.appendChild(span);buttons.forEach(b=>actions.appendChild(b));li.appendChild(actions);list.appendChild(li);};
+  A.form = (root,form,method,args,onSuccess) => { form.addEventListener('submit',e=>{e.preventDefault();const button=form.querySelector('[type=submit]');if(button.disabled)return;button.disabled=true;A.message(root,'saving');A.raw(method,args(form),result=>{button.disabled=false;onSuccess(result);},err=>{button.disabled=false;A.message(root,A.errorKey(err),true);});}); };
+  A.resetSession = () => { A.authEpoch++;A.token='';A.user=null;A.cache=Object.create(null);A.inflight.clear();const sheet=document.getElementById('label-sheet');sheet.hidden=true;sheet.replaceChildren();try{localStorage.removeItem('smartkitap-demo-session');}catch(_){} };
+  A.chrome = () => {
+    const active=!!A.user, nav=A.user && A.user.status==='pending'?['profile']:A.user && A.user.role==='administrator'?['catalog','schools','librarians','profile']:A.user && A.user.role==='librarian'?['catalog','classrooms','students','profile']:active?['catalog','profile']:[];
+    document.body.dataset.mode=active?'user':'guest'; document.getElementById('app-sidebar').hidden=!active;document.getElementById('app-mobile').hidden=!active;document.getElementById('app-logout').hidden=!active;
+    const activePage=A.route&&A.route.page;const parent={'book-create':'catalog','book-edit':'catalog','book-details':'catalog','school-create':'schools','librarian-create':'librarians','classroom-create':'classrooms'};
+    ['desktop-nav','mobile-nav'].forEach(id=>{const node=document.getElementById(id);node.replaceChildren();nav.forEach(page=>{const a=document.createElement('a');a.href='?page='+page;a.dataset.route=page;a.textContent=A.t(page);if(id==='desktop-nav')a.className='nav-link'+((parent[activePage]||activePage)===page?' active':'');node.appendChild(a);});});
+    const titleKeys={'book-create':'addBook','book-edit':'edit','book-details':'details','school-create':'createSchool','librarian-create':'createLibrarian','classroom-create':'createClass','not-found':'notFound','qr':'details'};
+    const page=A.route && A.route.page || 'catalog';document.getElementById('page-title').textContent=active?A.t(titleKeys[page]||page):'SmartKitap'; A.translate(document.querySelector('.topbar'));
+    document.querySelectorAll('[data-language]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.language===document.documentElement.lang)));
+  };
+  document.addEventListener('click',event=>{const link=event.target.closest('[data-route]');if(!link)return;event.preventDefault();const mobile=document.getElementById('app-mobile');mobile.open=false;A.navigate({page:link.dataset.route,id:link.dataset.id});});
+  document.addEventListener('keydown',event=>{const menu=document.getElementById('app-mobile');if(event.key==='Escape'&&menu.open){menu.open=false;menu.querySelector('summary').focus();}});
+  document.querySelectorAll('[data-language]').forEach(button=>button.addEventListener('click',()=>{document.documentElement.lang=button.dataset.language;try{localStorage.setItem('smartkitap-language',button.dataset.language);}catch(_){} A.chrome();A.translate(document.getElementById('app-view'));if(A.onLanguage)A.onLanguage();}));
+  try { document.documentElement.lang=localStorage.getItem('smartkitap-language')==='ru'?'ru':'kk'; } catch(_) { document.documentElement.lang='kk'; }
+})();
+</script>

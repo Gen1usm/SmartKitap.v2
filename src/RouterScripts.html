@@ -1,0 +1,50 @@
+<script>
+(() => {
+  'use strict';
+  const A=window.SmartKitap, names=['login','register','catalog','book-create','book-edit','book-details','schools','school-create','librarians','librarian-create','classrooms','classroom-create','students','profile'];
+  const permissions={ 'book-create':['administrator'],'book-edit':['administrator'],schools:['administrator'],'school-create':['administrator'],librarians:['administrator'],'librarian-create':['administrator'],classrooms:['librarian'],'classroom-create':['librarian'],students:['librarian'] };
+  let pending=null;
+  const pendingKey='smartkitap-return-route';
+  function savePending(route){pending=route;A.pendingQr=route.page==='qr';try{sessionStorage.setItem(pendingKey,JSON.stringify(route));}catch(_){} }
+  function readPending(){if(pending)return pending;try{const x=JSON.parse(sessionStorage.getItem(pendingKey)||'null');if(x&&typeof x.page==='string')pending=x;}catch(_){}return pending;}
+  A.clearPending=()=>{pending=null;A.pendingQr=false;try{sessionStorage.removeItem(pendingKey);}catch(_){} };
+  function parse(location){
+    const p=location && location.parameter || {}, multi=location && location.parameters || {};
+    if (multi.book && multi.book.length !== 1 || multi.page && multi.page.length !== 1 || multi.id && multi.id.length !== 1) return {page:'not-found'};
+    if (Object.prototype.hasOwnProperty.call(p,'book')) return typeof p.book==='string' && p.book.length>0 && p.book.length<=240 && !/[\u0000-\u001f\u007f]/.test(p.book)?{page:'qr',book:p.book}:{page:'not-found'};
+    const page=p.page || 'catalog'; if(names.indexOf(page)<0)return {page:'not-found'};
+    if (['book-details','book-edit'].indexOf(page)>=0 && (typeof p.id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(p.id))) return {page:'not-found'};
+    return {page:page,id:p.id};
+  }
+  function params(route){if(route.page==='qr')return {book:route.book}; const p={page:route.page};if(route.id)p.id=route.id;return p;}
+  function history(route,replace){const p=params(route);if(typeof google!=='undefined'&&google.script&&google.script.history){google.script.history[replace?'replace':'push'](p,p,'');}else{const query=new URLSearchParams(p);window.history[replace?'replaceState':'pushState'](p,'','?'+query.toString());}}
+  function placeholder(key){const main=document.getElementById('app-view');main.replaceChildren();const section=document.createElement('section');section.className='module-panel';const p=document.createElement('p');p.textContent=A.t(key);section.appendChild(p);const b=A.button('back',()=>A.navigate({page:A.user?'catalog':'login'}));section.appendChild(b);main.appendChild(section);}
+  A.navigate=(incoming,options={})=>{
+    let route=incoming && typeof incoming.page==='string'?incoming:{page:'not-found'}, redirect=false;
+    if (route.page!=='qr' && names.indexOf(route.page)<0) route={page:'not-found'};
+    if (['book-details','book-edit'].indexOf(route.page)>=0 && (typeof route.id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(route.id))) route={page:'not-found'};
+    if (!A.user && ['login','register','not-found'].indexOf(route.page)<0){savePending(route);route={page:'login'};redirect=true;}
+    else if(A.user && A.user.status==='pending' && route.page!=='profile'){if(route.page==='qr')savePending(route);route={page:'profile'};redirect=true;}
+    else if(A.user && ['login','register'].indexOf(route.page)>=0){route={page:'catalog'};redirect=true;}
+    if (!options.noHistory || redirect) history(route,!!options.replace||redirect);
+    A.route=route;A.viewEpoch++;A.onLanguage=null;A.chrome();
+    if(route.page==='not-found'){placeholder('notFound');return;}
+    if(A.user && permissions[route.page] && permissions[route.page].indexOf(A.user.role)<0){placeholder('denied');return;}
+    if(route.page==='qr'){A.modules.qrRoute(route);return;}
+    const handler=A.modules[route.page];if(!handler){placeholder('notFound');return;}handler(route);
+  };
+  A.afterAuth=()=>{const route=A.user && A.user.status==='active' ? readPending() || {page:'catalog'} : {page:'profile'};if(A.user && A.user.status==='active')A.clearPending();A.navigate(route,{replace:true});};
+  A.boot=()=>{
+    let initial=null, restored=false, located=false;
+    function ready(){if(!located||!restored)return;const saved=A.user&&A.user.status==='active'&&['login','profile'].includes(initial.page)?readPending():null;if(saved){A.clearPending();A.navigate(saved,{replace:true});}else A.navigate(initial,{noHistory:true});}
+    const onLocation=location=>{initial=parse(location);located=true;ready();};
+    if(typeof google!=='undefined'&&google.script&&google.script.url&&google.script.url.getLocation)google.script.url.getLocation(onLocation);
+    else {const u=new URL(window.location.href),parameter={},parameters={};u.searchParams.forEach((v,k)=>{if(!parameters[k])parameters[k]=[];parameters[k].push(v);if(!(k in parameter))parameter[k]=v;});onLocation({parameter,parameters});}
+    if(typeof google!=='undefined'&&google.script&&google.script.history)google.script.history.setChangeHandler(e=>A.navigate(parse(e.location),{noHistory:true}));
+    else window.addEventListener('popstate',()=>{const u=new URL(window.location.href),parameter={},parameters={};u.searchParams.forEach((v,k)=>{(parameters[k]||= []).push(v);if(!(k in parameter))parameter[k]=v;});A.navigate(parse({parameter,parameters}),{noHistory:true});});
+    let token='';try{token=localStorage.getItem('smartkitap-demo-session')||'';}catch(_){}
+    if(!token){restored=true;ready();return;}
+    A.raw('accountSession',[token],user=>{A.token=token;A.user=user;restored=true;ready();},error=>{if(/AUTH_REQUIRED/.test(String(error&&error.message||error||'')))A.resetSession();restored=true;ready();},{ignoreView:true});
+  };
+})();
+</script>

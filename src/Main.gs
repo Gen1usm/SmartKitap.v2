@@ -13,7 +13,7 @@ function doGet(e) {
 
 /** Only static, repository-owned partials may be inserted without escaping. */
 function include_(name) {
-  var allowed = ['Tokens', 'Styles', 'Scripts', 'Icons', 'Brand', 'Botanical', 'Qrcode', 'Catalog', 'CatalogStyles', 'CatalogScripts'];
+  var allowed = ['Tokens','Styles','Icons','Brand','Qrcode','CatalogStyles','AppStyles','AuthViews','AdminViews','LibraryViews','StudentViews','CatalogViews','CoreScripts','RouterScripts','AuthModule','AdminModule','LibraryModule','StudentModule','CatalogModule','QrModule','AppBoot'];
   if (allowed.indexOf(name) === -1) {
     throw new Error('Unknown template partial');
   }

@@ -1,0 +1,19 @@
+<script>
+(() => {
+  'use strict'; const A=window.SmartKitap;
+  A.modules.classrooms=()=>{const root=A.mount('classrooms'),list=root.querySelector('[data-list]');function render(items){list.replaceChildren();items.forEach(c=>A.row(list,c.grade+' '+c.letter));A.message(root,items.length?(A.flash||''):'empty');A.flash=null;}if(A.cache.classrooms){render(A.cache.classrooms);return;}A.message(root,'loading');A.call('classrooms',{},result=>{A.cache.classrooms=result;render(result);},e=>A.message(root,A.errorKey(e),true));};
+  A.modules['classroom-create']=()=>{const root=A.mount('classroom-create'),form=root.querySelector('form');A.form(root,form,'accountAction',f=>[A.token,'createClassroom',Object.fromEntries(new FormData(f))],result=>{if(A.cache.classrooms)A.cache.classrooms.push(result);A.flash='saved';A.navigate({page:'classrooms'});});};
+  A.modules.students=()=>{
+    const root=A.mount('students'),list=root.querySelector('[data-list]');
+    function render(items){list.replaceChildren();items.forEach(s=>{
+      const buttons=[];function action(label,op){const button=A.button(label,()=>{if(button.disabled)return;buttons.forEach(b=>{b.disabled=true;});A.message(root,'saving');A.call(op,{student_id:s.id},result=>{s.status=result.status;render(items);A.message(root,'saved');},e=>{buttons.forEach(b=>{b.disabled=false;});A.message(root,A.errorKey(e),true);});});buttons.push(button);}
+      if(s.status==='pending'){action('approve','approveStudent');action('reject','rejectStudent');}else if(s.status==='active')action('block','blockStudent');
+      const classroom=(A.cache.classrooms||[]).find(c=>c.id===s.classroom_id);A.row(list,[s.first_name,s.last_name,classroom?'— '+classroom.grade+' '+classroom.letter:'','—',A.t(s.status)].join(' '),buttons);
+    });if(!items.length)A.message(root,'empty');else A.message(root,'');}
+    A.onLanguage=()=>render(A.cache.students||[]);if(A.cache.students&&A.cache.classrooms){render(A.cache.students);return;}A.message(root,'loading');
+    if(A.cache.classrooms){A.call('students',{},result=>{A.cache.students=result;render(result);},e=>A.message(root,A.errorKey(e),true));return;}
+    if(A.cache.students){A.call('classrooms',{},result=>{A.cache.classrooms=result;render(A.cache.students);},e=>A.message(root,A.errorKey(e),true));return;}
+    A.call('dashboard',{},result=>{A.cache.classrooms=result.classrooms;A.cache.students=result.students;render(result.students);},e=>A.message(root,A.errorKey(e),true));
+  };
+})();
+</script>

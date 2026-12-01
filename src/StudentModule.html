@@ -1,0 +1,3 @@
+<script>
+(() => { 'use strict'; const A=window.SmartKitap; A.modules.profile=()=>{const root=A.mount('profile');function render(){root.querySelector('[data-role]').textContent=A.t(A.user.role);root.querySelector('[data-pending]').hidden=A.user.status!=='pending';}A.onLanguage=render;render();}; })();
+</script>

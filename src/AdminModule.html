@@ -1,0 +1,24 @@
+<script>
+(() => {
+  'use strict'; const A=window.SmartKitap;
+  function displaySchools(root,items){const list=root.querySelector('[data-list]');list.replaceChildren();items.forEach(s=>A.row(list,s.name));if(!items.length)A.message(root,'empty');else A.message(root,A.flash||'');A.flash=null;}
+  function schools(root,done){if(A.cache.schools){done(A.cache.schools);return;}A.message(root,'loading');A.call('schools',{},result=>{A.cache.schools=result;done(result);},e=>A.message(root,A.errorKey(e),true));}
+  A.modules.schools=()=>{const root=A.mount('schools');schools(root,items=>displaySchools(root,items));};
+  A.modules['school-create']=()=>{const root=A.mount('school-create'),form=root.querySelector('form');A.form(root,form,'accountAction',f=>[A.token,'createSchool',Object.fromEntries(new FormData(f))],result=>{if(A.cache.schools)A.cache.schools.push(result);A.flash='saved';A.navigate({page:'schools'});});};
+  A.modules.librarians=()=>{
+    const root=A.mount('librarians'),list=root.querySelector('[data-list]');
+    function render(){list.replaceChildren();const schoolsById=new Map((A.cache.schools||[]).map(s=>[s.id,s.name]));(A.cache.librarians||[]).forEach(u=>{
+      const button=A.button(u.status==='active'?'block':'activate',()=>{if(button.disabled)return;button.disabled=true;A.message(root,'saving');const status=u.status==='active'?'blocked':'active';A.call('librarianStatus',{user_id:u.id,status},()=>{u.status=status;render();A.message(root,'saved');},e=>{button.disabled=false;A.message(root,A.errorKey(e),true);});});
+      A.row(list,[u.first_name,u.last_name,'('+u.login+')','—',schoolsById.get(u.school_id)||'','—',A.t(u.status)].join(' '),[button]);
+    });if(!(A.cache.librarians||[]).length)A.message(root,'empty');else A.message(root,A.flash||'');A.flash=null;}
+    A.onLanguage=render;if(A.cache.librarians&&A.cache.schools){render();return;}A.message(root,'loading');
+    if(A.cache.schools){A.call('librarians',{},data=>{A.cache.librarians=data;render();},e=>A.message(root,A.errorKey(e),true));return;}
+    if(A.cache.librarians){A.call('schools',{},data=>{A.cache.schools=data;render();},e=>A.message(root,A.errorKey(e),true));return;}
+    A.call('dashboard',{},data=>{A.cache.schools=data.schools;A.cache.librarians=data.librarians;render();},e=>A.message(root,A.errorKey(e),true));
+  };
+  A.modules['librarian-create']=()=>{const root=A.mount('librarian-create'),form=root.querySelector('form'),select=form.elements.school_id;
+    schools(root,items=>{A.optionList(select,items.filter(x=>x.is_active),s=>s.name);A.message(root,'');});
+    A.form(root,form,'accountAction',f=>[A.token,'createLibrarian',Object.fromEntries(new FormData(f))],result=>{const d=Object.fromEntries(new FormData(form));if(A.cache.librarians)A.cache.librarians.push({id:result.id,first_name:d.first_name,last_name:d.last_name,login:d.login,school_id:d.school_id,status:result.status});form.reset();A.flash='saved';A.navigate({page:'librarians'});});
+  };
+})();
+</script>
