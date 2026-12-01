@@ -1,5 +1,6 @@
 <style>
   *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html { scroll-behavior: smooth; }
   body { margin: 0; background: var(--background); color: var(--text); font: 14px/1.5 var(--font-body); }
   button { font: inherit; }
@@ -69,6 +70,13 @@
   .account-panel { margin-top: 22px; }
   #demo-login { display: grid; gap: 12px; max-width: 360px; }
   #demo-login[hidden] { display: none; }
+  .account-form { display: grid; gap: 10px; max-width: 400px; margin-top: 20px; }
+  .account-form[hidden], #admin-panel[hidden], #librarian-panel[hidden] { display: none; }
+  .account-form label { display: grid; gap: 4px; font-weight: 600; }
+  .account-form input, .account-form select { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+  .account-form .btn { justify-self: start; margin-top: 4px; border: 0; cursor: pointer; }
+  #account li { overflow-wrap: anywhere; margin: 8px 0; }
+  #account li button { margin: 3px; }
   #demo-login label { display: grid; gap: 4px; font-weight: 600; }
   #demo-login input { min-width: 0; width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
   #demo-login .btn { justify-self: start; margin-top: 4px; border: 0; cursor: pointer; }

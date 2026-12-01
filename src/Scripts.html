@@ -29,10 +29,10 @@
       statusKicker: 'СТАТУС ПРОЕКТА', statusTitle: 'Первый шаг', statusText: 'Это начальная версия интерфейса. Вход, данные и учёт учебников пока недоступны.', statusBadge: 'В разработке', footer: 'Информационная система школьной библиотеки'
     }
   };
-  translations.kk.accountNav = 'Кіру';
-  translations.ru.accountNav = 'Вход';
-  translations.kk.statusText = 'Демонстрациялық кіру қолжетімді; деректер мен оқулықтарды есепке алу әзірге қолжетімсіз.';
-  translations.ru.statusText = 'Доступен демонстрационный вход; данные и учёт учебников пока недоступны.';
+  translations.kk.accountNav = 'Кіру және тіркелу';
+  translations.ru.accountNav = 'Вход и регистрация';
+  translations.kk.statusText = 'Кіру және пайдаланушыларды басқару қолжетімді; оқулықтарды есепке алу әзірленуде.';
+  translations.ru.statusText = 'Доступны вход и управление пользователями; учёт учебников в разработке.';
 
   function setLanguage(language) {
     const selected = Object.hasOwn(translations, language) ? language : 'kk';
@@ -77,61 +77,100 @@
     });
   });
   const demoText = {
-    kk: {title:'Демонстрациялық кіру', login:'Логин', password:'Құпия сөз', enter:'Кіру', logout:'Шығу', description:'Демонстрациялық кабинет', administrator:'Әкімші кабинеті', librarian:'Кітапханашы кабинеті', student:'Оқушы кабинеті', error:'Әрекетті орындау мүмкін болмады. Қайталап көріңіз.', storage:'Браузерде сессияны сақтау мүмкін болмады.'},
-    ru: {title:'Демонстрационный вход', login:'Логин', password:'Пароль', enter:'Войти', logout:'Выйти', description:'Демонстрационный кабинет', administrator:'Кабинет администратора', librarian:'Кабинет библиотекаря', student:'Кабинет ученика', error:'Не удалось выполнить действие. Попробуйте ещё раз.', storage:'Не удалось сохранить сессию в браузере.'}
+    kk: {title:'Кіру',login:'Логин',password:'Құпия сөз',enter:'Кіру',logout:'Шығу',administrator:'Әкімші кабинеті',librarian:'Кітапханашы кабинеті',student:'Оқушы кабинеті',register:'Оқушыны тіркеу',first:'Аты',last:'Тегі',school:'Мектеп',classroom:'Сынып',confirm:'Құпия сөзді қайталаңыз',back:'Артқа',createSchool:'Мектеп қосу',createLibrarian:'Кітапханашы қосу',librarians:'Кітапханашылар',createClass:'Сынып қосу',classes:'Сыныптар',students:'Оқушылар және өтінімдер',grade:'Сынып нөмірі',letter:'Әрпі',create:'Қосу',approve:'Растау',reject:'Қабылдамау',block:'Бұғаттау',activate:'Белсендіру',pending:'Өтінім растауды күтуде.',active:'Белсенді',blocked:'Бұғатталған',error:'Әрекетті орындау мүмкін болмады.',loginError:'Логин немесе құпия сөз қате.',taken:'Бұл логин бос емес.',mismatch:'Құпия сөздер сәйкес келмейді.',invalid:'Деректерді тексеріңіз.',loading:'Жүктелуде…',success:'Сақталды.',registered:'Өтінім жіберілді. Кітапханашының растауын күтіңіз.',storage:'Браузерде сессияны сақтау мүмкін болмады.'},
+    ru: {title:'Вход',login:'Логин',password:'Пароль',enter:'Войти',logout:'Выйти',administrator:'Кабинет администратора',librarian:'Кабинет библиотекаря',student:'Кабинет ученика',register:'Регистрация ученика',first:'Имя',last:'Фамилия',school:'Школа',classroom:'Класс',confirm:'Подтвердите пароль',back:'Назад',createSchool:'Добавить школу',createLibrarian:'Добавить библиотекаря',librarians:'Библиотекари',createClass:'Добавить класс',classes:'Классы',students:'Ученики и заявки',grade:'Номер класса',letter:'Буква',create:'Добавить',approve:'Подтвердить',reject:'Отклонить',block:'Блокировать',activate:'Активировать',pending:'Заявка ожидает подтверждения.',active:'Активен',blocked:'Заблокирован',error:'Не удалось выполнить действие.',loginError:'Неверный логин или пароль.',taken:'Этот логин уже занят.',mismatch:'Пароли не совпадают.',invalid:'Проверьте введённые данные.',loading:'Загрузка…',success:'Сохранено.',registered:'Заявка отправлена. Дождитесь подтверждения библиотекаря.',storage:'Не удалось сохранить сессию в браузере.'}
   };
-  let demoRole = '', demoToken = '';
-  const tokenKey = 'smartkitap-demo-session';
-  const form = document.getElementById('demo-login'), dashboard = document.getElementById('demo-dashboard'), error = document.getElementById('demo-error');
+  const $ = id => document.getElementById(id), text = key => (demoText[document.documentElement.lang] || demoText.kk)[key];
+  const form = $('demo-login'), dashboard = $('demo-dashboard'), message = $('demo-error'), registration = $('register-form'), tokenKey = 'smartkitap-demo-session';
+  let token = '', account = null, registering = false, cached = {};
+  function field(formElement, name) { return formElement.elements.namedItem(name); }
+  function showMessage(key) { message.textContent = text(key); }
+  function fail(error) {
+    const code = String(error && error.message || error || '');
+    showMessage(/LOGIN_FAILED/.test(code) ? 'loginError' : /LOGIN_TAKEN/.test(code) ? 'taken' : /PASSWORD_MISMATCH/.test(code) ? 'mismatch' : /INVALID_/.test(code) ? 'invalid' : 'error');
+  }
+  function rpc(method, args, success, failure) {
+    if (typeof google === 'undefined' || !google.script) { (failure || fail)(); return; }
+    google.script.run.withSuccessHandler(success).withFailureHandler(failure || fail)[method](...args);
+  }
+  function call(action, data, done, failure) { rpc('accountAction', [token,action,data || {}], done, failure); }
   function renderDemo() {
-    const t = demoText[document.documentElement.lang] || demoText.kk;
-    document.querySelectorAll('[data-demo]').forEach(el => { el.textContent = t[el.dataset.demo]; });
-    document.getElementById('demo-role').textContent = t[demoRole] || '';
-    form.hidden = Boolean(demoRole); dashboard.hidden = !demoRole;
+    document.querySelectorAll('[data-demo]').forEach(el => { el.textContent = text(el.dataset.demo); });
+    $('demo-role').textContent = account ? text(account.role) : '';
+    $('account-status').textContent = account && account.status === 'pending' ? text('pending') : '';
+    form.hidden = !!account || registering; $('register-open').hidden = !!account || registering; registration.hidden = !registering || !!account;
+    dashboard.hidden = !account; $('admin-panel').hidden = !account || account.role !== 'administrator' || account.status !== 'active';
+    $('librarian-panel').hidden = !account || account.role !== 'librarian' || account.status !== 'active';
+    renderLists();
+  }
+  function optionList(select, items, label) {
+    select.replaceChildren();
+    const empty = document.createElement('option'); empty.value = ''; empty.textContent = '—'; select.appendChild(empty);
+    items.forEach(item => { const option = document.createElement('option'); option.value = item.id; option.textContent = label(item); select.appendChild(option); });
+  }
+  function refreshRegistration(schoolId) { rpc('registrationOptions',[schoolId || ''], result => {
+    if (schoolId && field(registration,'school_id').value !== schoolId) return;
+    if (!schoolId) optionList(field(registration,'school_id'),result.schools,s => s.name);
+    optionList(field(registration,'classroom_id'),result.classrooms,c => c.grade + ' ' + c.letter);
+  }); }
+  function row(listId, label, buttons) {
+    const li = document.createElement('li'); li.appendChild(document.createTextNode(label + ' '));
+    buttons.forEach(b => { const button = document.createElement('button'); button.type = 'button'; button.textContent = text(b.label); button.addEventListener('click', () => { button.disabled = true; showMessage('loading'); call(b.action,b.data,() => { showMessage('success'); refresh(); }, e => { button.disabled = false; fail(e); }); }); li.appendChild(button); });
+    $(listId).appendChild(li);
+  }
+  function renderLists() {
+    ['schools-list','librarians-list','classes-list','students-list'].forEach(id => $(id).replaceChildren());
+    (cached.schools || []).forEach(s => row('schools-list',s.name,[]));
+    (cached.librarians || []).forEach(u => { const school = (cached.schools || []).find(s => s.id === u.school_id); row('librarians-list',u.first_name + ' ' + u.last_name + ' (' + u.login + ') — ' + (school ? school.name : '') + ' — ' + (text(u.status) || u.status),[{label:u.status === 'active' ? 'block':'activate',action:'librarianStatus',data:{user_id:u.id,status:u.status === 'active' ? 'blocked':'active'}}]); });
+    (cached.classrooms || []).forEach(c => row('classes-list',c.grade + ' ' + c.letter,[]));
+    (cached.students || []).forEach(s => { const classroom = (cached.classrooms || []).find(c => c.id === s.classroom_id); row('students-list',s.first_name + ' ' + s.last_name + (classroom ? ' — ' + classroom.grade + ' ' + classroom.letter : '') + ' — ' + (text(s.status) || s.status),s.status === 'pending' ? [{label:'approve',action:'approveStudent',data:{student_id:s.id}},{label:'reject',action:'rejectStudent',data:{student_id:s.id}}] : s.status === 'active' ? [{label:'block',action:'blockStudent',data:{student_id:s.id}}] : []); });
+  }
+  function refresh() {
+    if (!account || account.status !== 'active') return;
+    if (account.role === 'administrator') {
+      call('schools',{},result => { cached.schools = result; optionList(field($('librarian-form'),'school_id'),result.filter(s => s.is_active),s => s.name); renderLists(); });
+      call('librarians',{},result => { cached.librarians = result; renderLists(); });
+    } else if (account.role === 'librarian') {
+      call('classrooms',{},result => { cached.classrooms = result; renderLists(); });
+      call('students',{},result => { cached.students = result; renderLists(); });
+    }
   }
   document.querySelectorAll('[data-language]').forEach(button => button.addEventListener('click', renderDemo));
-  form.addEventListener('submit', event => {
-    event.preventDefault(); error.textContent = '';
-    if (typeof google === 'undefined' || !google.script) { error.textContent = demoText[document.documentElement.lang].error; return; }
-    const button = form.querySelector('button'); button.disabled = true;
-    const failed = () => { button.disabled = false; demoToken = ''; demoRole = ''; form.elements.namedItem('password').value = ''; renderDemo(); error.textContent = demoText[document.documentElement.lang].error; };
-    google.script.run.withSuccessHandler(result => {
-      google.script.run.withSuccessHandler(session => {
-        try { localStorage.setItem(tokenKey, result.token); } catch (_) {
-          google.script.run.demoLogout(result.token);
-          failed(); error.textContent = demoText[document.documentElement.lang].storage; return;
-        }
-        button.disabled = false; demoToken = result.token; demoRole = session.role; form.reset(); renderDemo();
-      }).withFailureHandler(failed).demoDashboard(result.token, result.role);
-    }).withFailureHandler(failed).demoLogin(form.elements.namedItem('login').value, form.elements.namedItem('password').value);
+  $('register-open').addEventListener('click', () => { registering = true; renderDemo(); refreshRegistration(''); });
+  $('register-cancel').addEventListener('click', () => { registering = false; registration.reset(); renderDemo(); });
+  field(registration,'school_id').addEventListener('change', event => refreshRegistration(event.target.value));
+  registration.addEventListener('submit', event => {
+    event.preventDefault(); const button = registration.querySelector('button[type=submit]'); button.disabled = true; showMessage('loading');
+    const data = Object.fromEntries(new FormData(registration));
+    rpc('registerStudent',[data],() => { button.disabled = false; registration.reset(); registering = false; renderDemo(); showMessage('registered'); }, e => { button.disabled = false; field(registration,'password').value = ''; field(registration,'password_confirmation').value = ''; fail(e); });
   });
-  document.getElementById('demo-logout').addEventListener('click', () => {
-    const button = document.getElementById('demo-logout');
-    button.disabled = true;
-    google.script.run.withSuccessHandler(() => {
-      button.disabled = false; demoToken = ''; demoRole = ''; error.textContent = '';
-      try { localStorage.removeItem(tokenKey); } catch (_) { error.textContent = demoText[document.documentElement.lang].storage; }
-      renderDemo();
-    }).withFailureHandler(() => { button.disabled = false; error.textContent = demoText[document.documentElement.lang].error; }).demoLogout(demoToken);
+  form.addEventListener('submit', event => {
+    event.preventDefault(); const button = form.querySelector('button'); button.disabled = true; showMessage('loading');
+    rpc('accountLogin',[field(form,'login').value,field(form,'password').value],result => {
+      try { localStorage.setItem(tokenKey,result.token); } catch (_) { rpc('accountLogout',[result.token],()=>{}); button.disabled = false; form.reset(); showMessage('storage'); return; }
+      button.disabled = false; token = result.token; account = result; form.reset(); renderDemo(); refresh(); message.textContent = '';
+    }, e => { button.disabled = false; field(form,'password').value = ''; fail(e); });
+  });
+  [['school-form','createSchool'],['librarian-form','createLibrarian'],['classroom-form','createClassroom']].forEach(([id,action]) => {
+    const target = $(id); target.addEventListener('submit', event => {
+      event.preventDefault(); const button = target.querySelector('button[type=submit], button:not([type])'); button.disabled = true; showMessage('loading');
+      call(action,Object.fromEntries(new FormData(target)),() => { button.disabled = false; target.reset(); showMessage('success'); refresh(); }, e => { button.disabled = false; if (id === 'librarian-form') field(target,'password').value = ''; fail(e); });
+    });
+  });
+  $('demo-logout').addEventListener('click', () => {
+    const button = $('demo-logout'); button.disabled = true;
+    rpc('accountLogout',[token],() => { button.disabled = false; token = ''; account = null; cached = {}; try { localStorage.removeItem(tokenKey); } catch (_) { showMessage('storage'); } renderDemo(); }, e => { button.disabled = false; fail(e); });
   });
   let savedLanguage = 'kk';
   try { savedLanguage = localStorage.getItem('smartkitap-language') || 'kk'; } catch (_) { /* Default remains Kazakh. */ }
-  setLanguage(savedLanguage);
-  renderDemo();
+  setLanguage(savedLanguage); renderDemo();
   let savedToken = '';
-  try { savedToken = localStorage.getItem(tokenKey) || ''; } catch (_) { /* Login will report unavailable storage. */ }
+  try { savedToken = localStorage.getItem(tokenKey) || ''; } catch (_) { /* Login reports unavailable storage. */ }
   if (savedToken && typeof google !== 'undefined' && google.script) {
-    const button = form.querySelector('button');
-    button.disabled = true;
-    google.script.run.withSuccessHandler(session => {
-      button.disabled = false; demoToken = savedToken; demoRole = session.role; renderDemo();
-    }).withFailureHandler(failure => {
-      button.disabled = false;
-      if (failure && /AUTH_REQUIRED/.test(String(failure.message || failure))) {
-        try { localStorage.removeItem(tokenKey); } catch (_) { /* Server has already rejected it. */ }
-      }
-      error.textContent = demoText[document.documentElement.lang].error;
-    }).demoSession(savedToken);
+    const button = form.querySelector('button'); button.disabled = true;
+    rpc('accountSession',[savedToken],session => { button.disabled = false; token = savedToken; account = session; renderDemo(); refresh(); }, error => {
+      button.disabled = false; if (/AUTH_REQUIRED/.test(String(error && error.message || error || ''))) { try { localStorage.removeItem(tokenKey); } catch (_) {} } fail(error);
+    });
   }
 })();
 </script>

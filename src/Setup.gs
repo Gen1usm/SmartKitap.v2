@@ -39,3 +39,29 @@ function setupDatabase_() {
     return initializeSchema_(sheetsStore_(SpreadsheetApp.openById(spreadsheetId_())), function() { return Utilities.getUuid(); }, function() { return new Date().toISOString(); });
   });
 }
+
+/** One-time v1 to v2 migration. Run only by the owner from the editor. */
+function migrateUsersSchema_() {
+  return withScriptLock_(function() {
+    return migrateUsersSchemaStore_(sheetsStore_(SpreadsheetApp.openById(spreadsheetId_())), function() { return new Date().toISOString(); });
+  });
+}
+
+function migrateUsersSchemaStore_(store, now) {
+  var oldUsers = SCHEMA_TABLES_.Users.slice(0, 7);
+  function same(a, b) { return a.length === b.length && b.every(function(value, i) { return a[i] === value; }); }
+  Object.keys(SCHEMA_TABLES_).forEach(function(name) {
+    var info = store.inspect(name);
+    if (!info.exists || info.empty || !(same(info.headers, SCHEMA_TABLES_[name]) || name === 'Users' && same(info.headers, oldUsers))) throw new Error('Incompatible headers: ' + name);
+  });
+  var meta = store.read('SchemaMeta');
+  if (meta.length !== 1 || ['1', '2'].indexOf(meta[0].version) < 0) throw new Error('Incompatible schema version');
+  var headers = store.inspect('Users').headers;
+  if (meta[0].version === '2') {
+    if (!same(headers, SCHEMA_TABLES_.Users)) throw new Error('Incompatible headers: Users');
+    return {version:'2', changed:false};
+  }
+  if (same(headers, oldUsers)) store.setHeaders('Users', SCHEMA_TABLES_.Users);
+  store.replace('SchemaMeta', meta[0].id, Object.assign({}, meta[0], {version:'2', updated_at:now()}));
+  return {version:'2', changed:true};
+}

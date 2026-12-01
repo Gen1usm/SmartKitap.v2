@@ -1,5 +1,5 @@
 var OPTIONAL_FIELDS_ = {
-  Schools: ['address'], Users: ['school_id'], Students: ['user_id'], Books: ['publisher', 'publication_year', 'isbn', 'cover_url'],
+  Schools: ['address'], Users: ['school_id','identity_provider_id','login','password_hash','first_name','last_name'], Students: ['user_id'], Books: ['publisher', 'publication_year', 'isbn', 'cover_url'],
   LoanRequests: ['reviewed_at', 'reviewed_by'], LoanRequestItems: ['note'],
   Loans: ['request_item_id', 'returned_at', 'condition_after', 'returned_by'],
   LostReports: ['reported_by', 'description', 'resolved_at', 'resolved_by'], AuditLogs: ['school_id', 'actor_id', 'details']
@@ -23,7 +23,7 @@ var ENUMS_ = {
   'Operations.stage': ['prepared','applying','completed','needs_review']
 };
 var UNIQUES_ = {
-  Schools: [['school_code']], Users: [['identity_provider_id']], Students: [['user_id']],
+  Schools: [['school_code']], Users: [['identity_provider_id'], ['login']], Students: [['user_id']],
   Classrooms: [['school_id','academic_year_id','grade','letter']], AcademicYears: [['school_id','name']],
   Books: [['edition_code'],['qr_identifier']], BookCopies: [['school_id','book_id','copy_number']],
   LoanRequestItems: [['request_id','book_copy_id']], Loans: [['request_item_id']]

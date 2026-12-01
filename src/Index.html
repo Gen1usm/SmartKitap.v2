@@ -79,8 +79,35 @@
           <form id="demo-login" autocomplete="off"><label><span data-demo="login"></span> <input name="login" required autocomplete="off" maxlength="40"></label>
           <label><span data-demo="password"></span> <input name="password" type="password" required autocomplete="off" maxlength="72"></label>
           <button class="btn btn-primary" type="submit" data-demo="enter"></button></form>
-          <div id="demo-dashboard" hidden><h3 id="demo-role"></h3><p data-demo="description"></p><button class="btn" type="button" id="demo-logout" data-demo="logout"></button></div>
-          <p id="demo-error" role="alert"></p>
+          <button class="btn" type="button" id="register-open" data-demo="register"></button>
+          <form id="register-form" class="account-form" autocomplete="off" hidden>
+            <h3 data-demo="register"></h3>
+            <label><span data-demo="first"></span><input name="first_name" required maxlength="80"></label>
+            <label><span data-demo="last"></span><input name="last_name" required maxlength="80"></label>
+            <label><span data-demo="school"></span><select name="school_id" required></select></label>
+            <label><span data-demo="classroom"></span><select name="classroom_id" required></select></label>
+            <label><span data-demo="login"></span><input name="login" required pattern="[a-z0-9_.-]{3,40}" autocomplete="off"></label>
+            <label><span data-demo="password"></span><input name="password" type="password" required minlength="8" autocomplete="off"></label>
+            <label><span data-demo="confirm"></span><input name="password_confirmation" type="password" required minlength="8" autocomplete="off"></label>
+            <button class="btn btn-primary" type="submit" data-demo="register"></button><button class="btn" type="button" id="register-cancel" data-demo="back"></button>
+          </form>
+          <div id="demo-dashboard" hidden><h3 id="demo-role"></h3><p id="account-status"></p>
+            <div id="admin-panel" hidden>
+              <form id="school-form" class="account-form"><h3 data-demo="createSchool"></h3><label><span data-demo="school"></span><input name="name" required maxlength="80"></label><button class="btn btn-primary" data-demo="create"></button></form>
+              <ul id="schools-list"></ul>
+              <form id="librarian-form" class="account-form" autocomplete="off"><h3 data-demo="createLibrarian"></h3>
+                <label><span data-demo="first"></span><input name="first_name" required maxlength="80"></label><label><span data-demo="last"></span><input name="last_name" required maxlength="80"></label>
+                <label><span data-demo="school"></span><select name="school_id" required></select></label><label><span data-demo="login"></span><input name="login" required pattern="[a-z0-9_.-]{3,40}" autocomplete="off"></label>
+                <label><span data-demo="password"></span><input name="password" type="password" required minlength="8" autocomplete="off"></label><button class="btn btn-primary" data-demo="create"></button>
+              </form><h3 data-demo="librarians"></h3><ul id="librarians-list"></ul>
+            </div>
+            <div id="librarian-panel" hidden>
+              <form id="classroom-form" class="account-form"><h3 data-demo="createClass"></h3><label><span data-demo="grade"></span><input name="grade" type="number" min="1" max="12" required></label><label><span data-demo="letter"></span><input name="letter" maxlength="10" required></label><button class="btn btn-primary" data-demo="create"></button></form>
+              <h3 data-demo="classes"></h3><ul id="classes-list"></ul><h3 data-demo="students"></h3><ul id="students-list"></ul>
+            </div>
+            <button class="btn" type="button" id="demo-logout" data-demo="logout"></button>
+          </div>
+          <p id="demo-error" role="status" aria-live="polite"></p>
         </section>
         <div class="lower-grid">
           <section id="how-it-works" class="ui-panel process-panel" aria-labelledby="process-title">

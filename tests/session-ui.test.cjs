@@ -7,14 +7,15 @@ const source = fs.readFileSync('src/Scripts.html', 'utf8').replace(/^<script>\s*
 
 function page(storage, server) {
   const nodes = {};
-  const element = () => ({hidden: false, disabled: false, handlers: {}, addEventListener(name, fn) { this.handlers[name] = fn; }});
-  for (const name of ['demo-login', 'demo-dashboard', 'demo-error', 'demo-role', 'demo-logout']) nodes[name] = element();
+  const element = () => ({hidden: false, disabled: false, handlers: {}, addEventListener(name, fn) { this.handlers[name] = fn; }, replaceChildren() {}, appendChild() {}});
+  for (const name of ['demo-login', 'demo-dashboard', 'demo-error', 'demo-role', 'demo-logout', 'register-form', 'register-open', 'register-cancel', 'account-status', 'admin-panel', 'librarian-panel', 'school-form', 'librarian-form', 'classroom-form', 'schools-list', 'librarians-list', 'classes-list', 'students-list']) nodes[name] = element();
   const button = element();
   const inputs = {login: {value: ''}, password: {value: ''}};
   const form = nodes['demo-login'];
   form.querySelector = () => button;
   form.elements = {namedItem: name => inputs[name]};
   form.reset = () => { inputs.login.value = ''; inputs.password.value = ''; };
+  for (const name of ['register-form','school-form','librarian-form','classroom-form']) nodes[name].elements = {namedItem: () => element()};
   const document = {
     documentElement: {}, getElementById: name => nodes[name], querySelector: () => null,
     querySelectorAll: () => [], addEventListener() {}
@@ -22,10 +23,9 @@ function page(storage, server) {
   const run = {
     withSuccessHandler(fn) { this.ok = fn; return this; },
     withFailureHandler(fn) { this.fail = fn; return this; },
-    demoLogin(login, password) { if (login === 'student' && password === 'fictional') { server.valid = true; this.ok({token: server.token, role: 'student'}); } else this.fail(new Error('LOGIN_FAILED')); },
-    demoDashboard(token, role) { if (server.valid && token === server.token && role === 'student') this.ok({role}); else this.fail(new Error('AUTH_REQUIRED')); },
-    demoSession(token) { if (server.valid && token === server.token) this.ok({role: 'student'}); else this.fail(new Error('AUTH_REQUIRED')); },
-    demoLogout(token) { if (server.failLogout) this.fail(new Error('NETWORK')); else { if (token === server.token) server.valid = false; if (this.ok) this.ok(); } }
+    accountLogin(login, password) { if (login === 'student' && password === 'fictional') { server.valid = true; this.ok({token: server.token, role: 'student', status:'active'}); } else this.fail(new Error('LOGIN_FAILED')); },
+    accountSession(token) { if (server.valid && token === server.token) this.ok({role: 'student',status:'active'}); else this.fail(new Error('AUTH_REQUIRED')); },
+    accountLogout(token) { if (server.failLogout) this.fail(new Error('NETWORK')); else { if (token === server.token) server.valid = false; if (this.ok) this.ok(); } }
   };
   vm.runInNewContext(source, {document, localStorage: storage, google: {script: {run}}});
   return {nodes, inputs, submit() { form.handlers.submit({preventDefault() {}}); }, logout() { nodes['demo-logout'].handlers.click(); }};

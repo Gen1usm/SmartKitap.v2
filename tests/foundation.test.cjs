@@ -53,7 +53,8 @@ test('preview resolves the actual static parts and contains no user records', ()
   assert.doesNotMatch(html, /SpreadsheetApp|DEMO_SESSION_SECRET|\$2[aby]\$\d\d\$/);
   assert.match(html, /<form id="demo-login" autocomplete="off">/);
   assert.match(html, /name="password" type="password"/);
-  assert.match(html, /\.demoLogin\(/);
+  assert.match(html, /rpc\('accountLogin'/);
+  assert.match(html, /rpc\('registerStudent'/);
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   assert.equal(scripts.length, 1);
   assert.doesNotThrow(() => new vm.Script(scripts[0][1]));
@@ -69,7 +70,8 @@ test('all translated text and accessibility labels exist in both dictionaries', 
   }
   const demoNodes = [...html.matchAll(/data-demo="([^"]+)"/g)].map(match => ({dataset: {demo: match[1]}}));
   const buttons = ['kk', 'ru'].map(language => ({ dataset: { language }, listeners: [], setAttribute(name, value) { this[name] = value; }, addEventListener(name, callback) { this.listeners.push(callback); }, click() { this.listeners.forEach(callback => callback()); } }));
-  const ids = Object.fromEntries(['demo-login', 'demo-dashboard', 'demo-error', 'demo-role', 'demo-logout'].map(id => [id, {addEventListener() {}}]));
+  const element = () => ({addEventListener() {}, replaceChildren() {}, appendChild() {}, elements: {namedItem() {return element();}}});
+  const ids = Object.fromEntries(['demo-login', 'demo-dashboard', 'demo-error', 'demo-role', 'demo-logout', 'register-form', 'register-open', 'register-cancel', 'account-status', 'admin-panel', 'librarian-panel', 'school-form', 'librarian-form', 'classroom-form', 'schools-list', 'librarians-list', 'classes-list', 'students-list'].map(id => [id, element()]));
   const document = {
     documentElement: {},
     querySelector() { return null; },

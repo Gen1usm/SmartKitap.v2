@@ -4,87 +4,111 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const crypto = require('node:crypto');
-const bcrypt = require('../src/Bcrypt.gs');
+const {memoryStore} = require('./memory-store.cjs');
 
 function fixture() {
-  let now = 1000000;
-  const values = new Map([['DEMO_SESSION_SECRET', crypto.randomBytes(32).toString('hex')]]);
-  for (const role of ['ADMINISTRATOR', 'LIBRARIAN', 'STUDENT']) values.set('DEMO_HASH_' + role, bcrypt.hashSync('fictional-test-' + role, 4));
-  let locked = false;
-  const props = {getProperty: key => values.get(key) || null, setProperty: (key, val) => values.set(key, val), deleteProperty: key => values.delete(key)};
-  const context = vm.createContext({
-    Date: {now: () => now},
-    PropertiesService: {getScriptProperties: () => props},
-    LockService: {getScriptLock: () => ({waitLock() { assert.equal(locked, false); locked = true; }, releaseLock() { assert.equal(locked, true); locked = false; }})},
-    Utilities: {
-      getUuid: () => '00000000-0000-4000-8000-000000000000',
-      newBlob: value => ({getBytes: () => Buffer.from(value, 'utf8')}),
-      computeHmacSha256Signature: (value, secret) => [...crypto.createHmac('sha256', secret).update(value).digest()].map(b => b > 127 ? b - 256 : b)
-    }
-  });
-  vm.runInContext(fs.readFileSync('src/Bcrypt.gs', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('src/DemoAuth.gs', 'utf8'), context);
-  return {context, values, advance: ms => { now += ms; }};
+  let number = 0, time = Date.parse('2026-12-01T00:00:00Z');
+  const uuid = () => `00000000-0000-4000-8000-${String(++number).padStart(12,'0')}`;
+  const now = () => new Date(time).toISOString();
+  const values = new Map([['DEMO_SESSION_SECRET',crypto.randomBytes(32).toString('hex')]]);
+  const props = {getProperty:k=>values.get(k)||null,setProperty:(k,v)=>values.set(k,v),deleteProperty:k=>values.delete(k)};
+  const c = vm.createContext({Utilities:{newBlob:s=>({getBytes:()=>Buffer.from(s,'utf8')}),computeHmacSha256Signature:(s,key)=>[...crypto.createHmac('sha256',key).update(s).digest()].map(b=>b>127?b-256:b)}});
+  for (const file of ['Schema','Validation','Database','Setup','Bcrypt','Accounts']) vm.runInContext(fs.readFileSync(`src/${file}.gs`,'utf8'),c);
+  const store = memoryStore(); c.initializeSchema_(store,uuid,now);
+  const db = c.repository_(store,fn=>fn());
+  const svc = c.accounts_(db,props,uuid,now);
+  return {c,store,db,svc,uuid,now,values,advance:ms=>{time+=ms;}};
 }
-
-test('all three demo accounts authenticate and server restricts each placeholder to its own role', () => {
-  const {context: c} = fixture();
-  const roles = ['administrator', 'librarian', 'student'];
-  const tokens = new Set();
-  for (const role of roles) {
-    const result = c.demoLogin(role, 'fictional-test-' + role.toUpperCase());
-    assert.match(result.token, /^[0-9a-f]{64}$/);
-    tokens.add(result.token);
-    assert.equal(c.demoSession(result.token).role, role);
-    assert.equal(c.demoDashboard(result.token, role).role, role);
-    for (const other of roles.filter(x => x !== role)) assert.throws(() => c.demoDashboard(result.token, other), /ACCESS_DENIED/);
-  }
-  assert.equal(tokens.size, 3);
-  assert.throws(() => c.demoDashboard('forged', 'administrator'), /AUTH_REQUIRED/);
+function setup(f) {
+  const s=f.svc;
+  s.bootstrap({login:'admin',password:'fictional-admin-password'});
+  const admin=s.login('admin','fictional-admin-password').token;
+  const a=s.action(admin,'createSchool',{name:'Fictional A'}), b=s.action(admin,'createSchool',{name:'Fictional B'});
+  s.action(admin,'createLibrarian',{login:'librarian_a',password:'fictional-librarian-password',first_name:'Fictional',last_name:'Librarian',school_id:a.id});
+  s.action(admin,'createLibrarian',{login:'librarian_b',password:'fictional-librarian-password',first_name:'Fictional',last_name:'Librarian',school_id:b.id});
+  const lib=s.login('librarian_a','fictional-librarian-password').token, other=s.login('librarian_b','fictional-librarian-password').token;
+  const room=s.action(lib,'createClassroom',{grade:7,letter:'A'}), otherRoom=s.action(other,'createClassroom',{grade:7,letter:'B'});
+  return {admin,lib,other,a,b,room,otherRoom};
+}
+test('v1 migration preserves records, is repeatable and rejects incompatible layouts', () => {
+  const f=fixture();
+  f.store.sheets.Users.headers=f.store.sheets.Users.headers.slice(0,7);
+  f.store.sheets.Users.rows.push({id:f.uuid(),identity_provider_id:'legacy',role:'administrator',school_id:null,status:'blocked',created_at:f.now(),updated_at:f.now()});
+  f.store.sheets.SchemaMeta.rows[0].version='1';
+  f.c.migrateUsersSchemaStore_(f.store,f.now);
+  assert.equal(f.store.sheets.Users.rows[0].identity_provider_id,'legacy');
+  assert.equal(f.store.sheets.Users.headers.length,11);
+  assert.equal(f.store.sheets.SchemaMeta.rows[0].version,'2');
+  assert.equal(f.c.migrateUsersSchemaStore_(f.store,f.now).changed,false);
+  // Interrupted after adding the columns but before updating SchemaMeta.
+  f.store.sheets.SchemaMeta.rows[0].version='1';
+  f.c.migrateUsersSchemaStore_(f.store,f.now);
+  assert.equal(f.store.sheets.SchemaMeta.rows[0].version,'2');
+  assert.equal(f.store.sheets.Users.rows.length,1);
+  f.store.sheets.Books.headers[0]='wrong';
+  assert.throws(()=>f.c.migrateUsersSchemaStore_(f.store,f.now),/Incompatible headers/);
 });
-
-test('failure, rate limit, lock expiry and successful reset', () => {
-  const f = fixture(), c = f.context;
-  for (let i = 0; i < 5; i++) assert.throws(() => c.demoLogin('student', 'incorrect'), /LOGIN_FAILED/);
-  assert.throws(() => c.demoLogin('student', 'fictional-test-STUDENT'), /LOGIN_FAILED/);
-  assert.equal(c.demoLogin('librarian', 'fictional-test-LIBRARIAN').role, 'librarian');
-  f.advance(15 * 60 * 1000);
-  assert.equal(c.demoLogin('student', 'fictional-test-STUDENT').role, 'student');
-  assert.equal(f.values.has('DEMO_FAILURE_STUDENT'), false);
-  assert.throws(() => c.demoLogin('unknown', 'incorrect'), /LOGIN_FAILED/);
-  assert.throws(() => c.demoLogin('student', 'я'.repeat(40)), /LOGIN_FAILED/);
+test('bootstrap, roles, registration, approval, sessions and status use Sheets-backed users', () => {
+  const f=fixture(), s=f.svc, x=setup(f);
+  assert.throws(()=>s.bootstrap({login:'second',password:'fictional-password'}),/ADMIN_EXISTS/);
+  assert.equal(s.action(x.admin,'schools',{}).length,2);
+  assert.equal(s.action(x.admin,'librarians',{}).length,2);
+  assert.equal(JSON.stringify(s.action(x.admin,'librarians',{})).includes('password_hash'),false);
+  assert.throws(()=>s.action(x.admin,'createLibrarian',{login:'admin',password:'fictional-password',first_name:'X',last_name:'Y',school_id:x.a.id}),/LOGIN_TAKEN/);
+  assert.equal(s.action(x.lib,'classrooms',{}).length,1);
+  const data={first_name:'Imaginary',last_name:'Pupil',school_id:x.a.id,classroom_id:x.room.id,login:'pupil',password:'fictional-pupil-password',password_confirmation:'fictional-pupil-password'};
+  assert.throws(()=>s.register({...data,classroom_id:x.otherRoom.id}),/INVALID_CLASS/);
+  assert.throws(()=>s.register({...data,password_confirmation:'incorrect'}),/PASSWORD_MISMATCH/);
+  s.register({...data,role:'administrator'});
+  assert.throws(()=>s.register(data),/LOGIN_TAKEN/);
+  assert.throws(()=>s.login('pupil','incorrect'),/LOGIN_FAILED/);
+  const user=f.db.find('Users',{login:'pupil'})[0];
+  assert.equal(user.role,'student');
+  assert.notEqual(user.password_hash,data.password);
+  assert.match(user.password_hash,/^\$2[aby]\$/);
+  assert.equal(f.c.bcrypt.compareSync(data.password,user.password_hash),true);
+  assert.notEqual(f.db.find('Users',{login:'librarian_a'})[0].password_hash,f.db.find('Users',{login:'librarian_b'})[0].password_hash);
+  const token=s.login('pupil',data.password).token;
+  assert.equal(s.session(token).status,'pending');
+  assert.throws(()=>s.action(token,'students',{}),/ACCESS_DENIED/);
+  const student=f.db.find('Students',{user_id:user.id})[0];
+  assert.equal(JSON.stringify(s.action(x.lib,'students',{})).includes('password_hash'),false);
+  assert.equal(s.action(x.other,'students',{}).length,0);
+  assert.throws(()=>s.action(x.other,'approveStudent',{student_id:student.id}),/ACCESS_DENIED/);
+  assert.throws(()=>s.action(x.lib,'createLibrarian',{}),/ACCESS_DENIED/);
+  assert.throws(()=>s.action(token,'schools',{}),/ACCESS_DENIED/);
+  s.action(x.lib,'approveStudent',{student_id:student.id});
+  assert.equal(s.session(token).status,'active');
+  f.advance(365*24*60*60*1000);
+  assert.equal(s.session(token).id,user.id);
+  s.action(x.lib,'blockStudent',{student_id:student.id});
+  assert.throws(()=>s.session(token),/AUTH_REQUIRED/);
+  assert.throws(()=>s.login('pupil',data.password),/LOGIN_FAILED/);
+  const librarian=f.db.find('Users',{login:'librarian_a'})[0];
+  s.action(x.admin,'librarianStatus',{user_id:librarian.id,status:'blocked'});
+  assert.throws(()=>s.action(x.lib,'students',{}),/AUTH_REQUIRED/);
+  assert.throws(()=>s.login('librarian_a','fictional-librarian-password'),/LOGIN_FAILED/);
+  s.action(x.admin,'librarianStatus',{user_id:librarian.id,status:'active'});
+  assert.equal(s.session(x.lib).role,'librarian');
+  s.logout(x.admin); assert.throws(()=>s.session(x.admin),/AUTH_REQUIRED/);
 });
-
-test('session persists beyond 30 minutes and logout revokes only its token', () => {
-  const f = fixture(), c = f.context;
-  const first = c.demoLogin('student', 'fictional-test-STUDENT');
-  const second = c.demoLogin('student', 'fictional-test-STUDENT');
-  f.advance(365 * 24 * 60 * 60 * 1000);
-  assert.equal(c.demoDashboard(first.token, 'student').role, 'student');
-  assert.equal(c.demoSession(second.token).role, 'student');
-  assert.equal([...f.values.keys()].some(key => key.includes(first.token)), false);
-  c.demoLogout(first.token);
-  assert.throws(() => c.demoSession(first.token), /AUTH_REQUIRED/);
-  assert.equal(c.demoSession(second.token).role, 'student');
+test('failed second write blocks incomplete registration and no session is granted', () => {
+  const f=fixture(), s=f.svc, x=setup(f), append=f.store.append;
+  f.store.append=(name, rows)=>{ if (name==='Students') throw new Error('injected write failure'); return append(name,rows); };
+  assert.throws(()=>s.register({first_name:'A',last_name:'B',school_id:x.a.id,classroom_id:x.room.id,login:'broken',password:'fictional-password',password_confirmation:'fictional-password'}),/injected write failure/);
+  assert.equal(f.db.find('Users',{login:'broken'})[0].status,'blocked');
+  assert.throws(()=>s.login('broken','fictional-password'),/LOGIN_FAILED/);
 });
-
-test('blocked or removed account is rejected on every protected request and login', () => {
-  const f = fixture(), c = f.context;
-  const session = c.demoLogin('student', 'fictional-test-STUDENT');
-  f.values.set('DEMO_STATUS_STUDENT', 'blocked');
-  assert.throws(() => c.demoSession(session.token), /AUTH_REQUIRED/);
-  assert.throws(() => c.demoDashboard(session.token, 'student'), /AUTH_REQUIRED/);
-  assert.throws(() => c.demoLogin('student', 'fictional-test-STUDENT'), /LOGIN_FAILED/);
-  f.values.set('DEMO_STATUS_STUDENT', 'active');
-  assert.equal(c.demoSession(session.token).role, 'student');
-  f.values.delete('DEMO_HASH_STUDENT');
-  assert.throws(() => c.demoSession(session.token), /AUTH_REQUIRED/);
+test('refuses bcrypt salt generation without the preconfigured cryptographic secret', () => {
+  const f=fixture(); f.values.delete('DEMO_SESSION_SECRET');
+  assert.throws(()=>f.svc.bootstrap({login:'admin',password:'fictional-password'}),/AUTH_NOT_CONFIGURED/);
+  assert.equal(f.db.all('Users').length,0);
 });
-
-test('missing secret and malformed hashes fail closed', () => {
-  const f = fixture(), c = f.context;
-  f.values.delete('DEMO_SESSION_SECRET');
-  assert.throws(() => c.demoLogin('student', 'fictional-test-STUDENT'), /AUTH_NOT_CONFIGURED/);
-  f.values.set('DEMO_HASH_STUDENT', 'invalid');
-  assert.throws(() => c.demoLogin('student', 'fictional-test-STUDENT'), /LOGIN_FAILED/);
+test('login throttling is per account and resets after the window', () => {
+  const f=fixture(), s=f.svc;
+  s.bootstrap({login:'admin',password:'fictional-admin-password'});
+  for(let i=0;i<5;i++) assert.throws(()=>s.login('admin','wrong'),/LOGIN_FAILED/);
+  assert.throws(()=>s.login('admin','fictional-admin-password'),/LOGIN_FAILED/);
+  f.advance(15*60*1000);
+  assert.equal(s.login('admin','fictional-admin-password').role,'administrator');
 });

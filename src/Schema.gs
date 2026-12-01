@@ -1,9 +1,9 @@
 /** Canonical column order for the planned initial Sheets schema. */
-var SCHEMA_VERSION_ = '1';
+var SCHEMA_VERSION_ = '2';
 var SCHEMA_TABLES_ = Object.freeze({
   Schools: ['id', 'school_code', 'name', 'address', 'is_active', 'created_at'],
   Classrooms: ['id', 'school_id', 'grade', 'letter', 'academic_year_id', 'is_active'],
-  Users: ['id', 'identity_provider_id', 'role', 'school_id', 'status', 'created_at', 'updated_at'],
+  Users: ['id', 'identity_provider_id', 'role', 'school_id', 'status', 'created_at', 'updated_at', 'login', 'password_hash', 'first_name', 'last_name'],
   Students: ['id', 'user_id', 'school_id', 'classroom_id', 'first_name', 'last_name', 'status', 'created_at'],
   AcademicYears: ['id', 'school_id', 'name', 'start_date', 'end_date', 'default_due_date', 'status'],
   Books: ['id', 'edition_code', 'title', 'author', 'subject', 'grade', 'language', 'publisher', 'publication_year', 'isbn', 'qr_identifier', 'cover_url', 'created_at'],
