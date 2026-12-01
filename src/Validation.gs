@@ -28,6 +28,26 @@ var UNIQUES_ = {
   Books: [['edition_code'],['qr_identifier']], BookCopies: [['school_id','book_id','copy_number']],
   LoanRequestItems: [['request_id','book_copy_id']], Loans: [['request_item_id']]
 };
+// UUID identifiers and references are case-insensitive. Provider IDs are not UUIDs.
+function isUuidField_(field) {
+  return field === 'id' || (/_id$/.test(field) && field !== 'identity_provider_id') ||
+    ['reviewed_by', 'issued_by', 'returned_by', 'reported_by', 'resolved_by'].indexOf(field) >= 0;
+}
+function normalizeUuid_(value) { return typeof value === 'string' ? value.toLowerCase() : value; }
+function normalizeCopyNumber_(value) {
+  if (typeof value !== 'string') throw new Error('Expected text: copy_number');
+  var normalized = value.normalize('NFKC').trim();
+  if (!normalized || /[\p{C}\p{Z}\s]/u.test(normalized)) throw new Error('Invalid copy number');
+  return normalized;
+}
+function normalizeRecord_(record) {
+  var result = Object.assign({}, record);
+  Object.keys(result).forEach(function(field) {
+    if (isUuidField_(field) && result[field] != null) result[field] = normalizeUuid_(result[field]);
+    if (field === 'copy_number' && result[field] != null) result[field] = normalizeCopyNumber_(result[field]);
+  });
+  return result;
+}
 function decodeCell_(table, field, value) {
   if (typeof value !== 'string') return value;
   if (value.charAt(0) === '\u200b') value = value.slice(1);
@@ -51,9 +71,11 @@ function validateRecord_(name, input, read, staged, excludeId) {
     if (k === 'is_active') { if (typeof v !== 'boolean') throw new Error('Expected boolean: ' + k); }
     else if (k === 'grade' || k === 'publication_year') { if (!Number.isInteger(v) || v <= 0) throw new Error('Expected positive integer: ' + k); }
     else if (typeof v !== 'string' || !v.trim()) throw new Error('Expected text: ' + k);
-    if (typeof v === 'string' && (k === 'copy_number' || k === 'letter')) v = v.trim();
-    if (k === 'id' || /_id$/.test(k) && k !== 'identity_provider_id' && k !== 'qr_identifier') {
+    if (k === 'copy_number') v = normalizeCopyNumber_(v);
+    if (typeof v === 'string' && k === 'letter') v = v.trim();
+    if (isUuidField_(k)) {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v)) throw new Error('Invalid UUID: ' + k);
+      v = normalizeUuid_(v);
     }
     if (/_date$/.test(k) && !validDate_(v)) throw new Error('Invalid date: ' + k);
     if ((/_at$/.test(k) || k === 'timestamp') && (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?Z$/.test(v) || isNaN(Date.parse(v)) || !validDate_(v.slice(0,10)))) throw new Error('Invalid datetime: ' + k);
@@ -89,7 +111,7 @@ function validateRecord_(name, input, read, staged, excludeId) {
     var issueDate = typeof Utilities !== 'undefined' ? Utilities.formatDate(new Date(r.issued_at), 'Asia/Qyzylorda', 'yyyy-MM-dd') : new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Qyzylorda', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date(r.issued_at));
     if (r.due_date < issueDate) throw new Error('Due date precedes issue date');
     if (r.status === 'returned' && (!r.returned_at || !r.returned_by || !r.condition_after) || r.status === 'active' && (r.returned_at || r.returned_by || r.condition_after)) throw new Error('Invalid return fields');
-    if (r.returned_at && r.returned_at < r.issued_at) throw new Error('Invalid return time');
+    if (r.returned_at && Date.parse(r.returned_at) < Date.parse(r.issued_at)) throw new Error('Invalid return time');
     if (related.request_item_id) { var req = read('LoanRequests').filter(function(x) { return x.id === related.request_item_id.request_id; })[0]; if (!req || related.request_item_id.book_copy_id !== r.book_copy_id || req.student_id !== r.student_id || req.school_id !== r.school_id || req.academic_year_id !== r.academic_year_id) throw new Error('Loan request mismatch'); }
   }
   return r;

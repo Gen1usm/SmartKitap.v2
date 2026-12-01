@@ -36,7 +36,7 @@ function sheetsStore_(spreadsheet) {
       var s = sheet(name), cols = columns(name), n = s.getLastRow() - 1;
       if (n < 1) throw new Error('Record not found');
       var ids = s.getRange(2, 1, n, 1).getDisplayValues();
-      var matches = []; ids.forEach(function(row, i) { if (decodeCell_(name, 'id', row[0]) === id) matches.push(i + 2); });
+      var matches = []; ids.forEach(function(row, i) { if (normalizeUuid_(decodeCell_(name, 'id', row[0])) === normalizeUuid_(id)) matches.push(i + 2); });
       if (matches.length !== 1) throw new Error('Record missing or duplicate ID');
       s.getRange(matches[0], 1, 1, cols.length).setNumberFormat('@').setValues([cols.map(function(c) { return encode(record[c]); })]);
     }
@@ -47,32 +47,73 @@ function database_() {
   return repository_(sheetsStore_(SpreadsheetApp.openById(spreadsheetId_())), withScriptLock_);
 }
 
-/** Internal repository: callers supply a lock covering validation and writes. */
+// Explicit editable fields; identifiers and historical links remain immutable.
+var EDITABLE_FIELDS_ = {
+  Schools: ['name','address','is_active'], Classrooms: ['is_active'],
+  Users: ['status','updated_at'], Students: ['first_name','last_name','status'],
+  AcademicYears: ['name','start_date','end_date','default_due_date','status'],
+  Books: ['title','author','subject','grade','language','publisher','publication_year','isbn','cover_url'],
+  BookCopies: ['condition','inventory_status','updated_at'],
+  LoanRequests: ['status','reviewed_at','reviewed_by'], LoanRequestItems: ['status','note'],
+  Loans: ['due_date','returned_at','condition_after','status','returned_by'],
+  LostReports: ['description','status','resolved_at','resolved_by'], AuditLogs: [],
+  Operations: ['result_ids','stage','updated_at']
+};
+/** Internal repository: callers must authorize operations before invoking these methods. */
 function repository_(store, lock) {
-  function getAll(name) { if (!SCHEMA_TABLES_[name]) throw new Error('Unknown sheet'); return store.read(name); }
-  function byId(name, id) { var rows = getAll(name).filter(function(r) { return r.id === id; }); if (rows.length > 1) throw new Error('Duplicate ID'); return rows[0] || null; }
+  function getAll(name) { if (!Object.prototype.hasOwnProperty.call(SCHEMA_TABLES_, name)) throw new Error('Unknown sheet'); return store.read(name).map(normalizeRecord_); }
+  function byIdFrom(read, name, id) { var rows = read(name).filter(function(r) { return r.id === normalizeUuid_(id); }); if (rows.length > 1) throw new Error('Duplicate ID'); return rows[0] || null; }
+  function byId(name, id) { return byIdFrom(getAll, name, id); }
+  function operationRead() {
+    var cache = Object.create(null);
+    return function(name) { if (!Object.prototype.hasOwnProperty.call(cache, name)) cache[name] = getAll(name); return cache[name]; };
+  }
+  function updateWithFields(name, id, changes, allowed, read) {
+    Object.keys(changes).forEach(function(k) { if (allowed.indexOf(k) < 0) throw new Error('Field cannot be changed: ' + k); });
+    var old = byIdFrom(read, name, id); if (!old) throw new Error('Record not found');
+    ['reviewed_by', 'returned_by', 'resolved_by'].forEach(function(field) {
+      if (old[field] && Object.prototype.hasOwnProperty.call(changes, field) && normalizeUuid_(changes[field]) !== old[field]) throw new Error('Historical reference cannot be changed: ' + field);
+    });
+    var merged = Object.assign({}, old, changes), r = validateRecord_(name, merged, read, [], old.id);
+    store.replace(name, old.id, r); return r;
+  }
   return {
     all: getAll,
     findById: byId,
     find: function(name, criteria) {
-      if (!SCHEMA_TABLES_[name]) throw new Error('Unknown sheet');
+      if (!Object.prototype.hasOwnProperty.call(SCHEMA_TABLES_, name)) throw new Error('Unknown sheet');
       Object.keys(criteria).forEach(function(k) { if (SCHEMA_TABLES_[name].indexOf(k) < 0) throw new Error('Unknown field'); });
-      return getAll(name).filter(function(r) { return Object.keys(criteria).every(function(k) { return r[k] === criteria[k]; }); });
+      var normalized = normalizeRecord_(criteria);
+      var matches = getAll(name).filter(function(r) { return Object.keys(normalized).every(function(k) { return r[k] === normalized[k]; }); });
+      if (name === 'BookCopies' && ['school_id', 'book_id', 'copy_number'].every(function(k) { return Object.prototype.hasOwnProperty.call(normalized, k); }) && matches.length > 1) throw new Error('Duplicate copy key');
+      return matches;
     },
     insertMany: function(name, records) { return lock(function() {
       if (name === 'SchemaMeta') throw new Error('Schema metadata is managed by setup');
-      var staged = [];
-      records.forEach(function(input) { var r = validateRecord_(name, input, getAll, staged, null); staged.push(r); });
+      var staged = [], read = operationRead();
+      records.forEach(function(input) { var r = validateRecord_(name, input, read, staged, null); staged.push(r); });
       store.append(name, staged); return staged;
     }); },
     insert: function(name, record) { return this.insertMany(name, [record])[0]; },
     update: function(name, id, changes) { return lock(function() {
-      if (name === 'SchemaMeta') throw new Error('Schema metadata is managed by setup');
-      if (Object.prototype.hasOwnProperty.call(changes, 'id')) throw new Error('ID cannot be changed');
-      Object.keys(changes).forEach(function(k) { if (/_id$/.test(k)) throw new Error('References cannot be changed'); });
-      var old = byId(name, id); if (!old) throw new Error('Record not found');
-      var merged = Object.assign({}, old, changes), r = validateRecord_(name, merged, getAll, [], id);
-      store.replace(name, id, r); return r;
+      if (!Object.prototype.hasOwnProperty.call(EDITABLE_FIELDS_, name)) throw new Error('Sheet cannot be changed');
+      return updateWithFields(name, id, changes, EDITABLE_FIELDS_[name], operationRead());
+    }); },
+    // Internal operation only. The caller must verify staff permissions and identity first.
+    updateStudentLinks: function(id, changes) { return lock(function() {
+      var read = operationRead(), old = byIdFrom(read, 'Students', id);
+      if (!old) throw new Error('Record not found');
+      Object.keys(changes).forEach(function(k) { if (['classroom_id', 'user_id'].indexOf(k) < 0) throw new Error('Field cannot be changed: ' + k); });
+      if (Object.prototype.hasOwnProperty.call(changes, 'user_id')) {
+        if (old.user_id) throw new Error('Account already linked');
+        var user = byIdFrom(read, 'Users', changes.user_id);
+        if (!user || user.role !== 'student' || user.status !== 'active' || user.school_id !== old.school_id) throw new Error('Account is not a confirmed student in this school');
+      }
+      if (Object.prototype.hasOwnProperty.call(changes, 'classroom_id')) {
+        var classroom = byIdFrom(read, 'Classrooms', changes.classroom_id);
+        if (!classroom || !classroom.is_active || classroom.school_id !== old.school_id) throw new Error('Classroom is not active in this school');
+      }
+      return updateWithFields('Students', id, changes, ['classroom_id', 'user_id'], read);
     }); }
   };
 }

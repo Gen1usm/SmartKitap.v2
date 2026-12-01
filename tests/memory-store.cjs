@@ -13,7 +13,7 @@ function memoryStore(initial = {}) {
     read(name) { if (!sheets[name]) throw new Error('Missing sheet'); return structuredClone(sheets[name].rows); },
     append(name, records) { sheets[name].rows.push(...structuredClone(records)); },
     replace(name, id, record) {
-      const rows = sheets[name].rows, matches = rows.map((row, i) => row.id === id ? i : -1).filter(i => i >= 0);
+      const rows = sheets[name].rows, matches = rows.map((row, i) => row.id.toLowerCase() === id.toLowerCase() ? i : -1).filter(i => i >= 0);
       if (matches.length !== 1) throw new Error('Record missing or duplicate ID');
       rows[matches[0]] = structuredClone(record);
     }

@@ -114,3 +114,80 @@ test('lock release is attempted on success and failure', () => {
   assert.throws(() => c.withScriptLock_(() => { throw new Error('failed'); }), /failed/);
   assert.deepEqual(events, ['lock','flush','release']);
 });
+
+function studentFixtures(db) {
+  const a = school(db, 'A'), b = school(db, 'B');
+  function year(s, name) { return db.insert('AcademicYears', {id:uuid(), school_id:s.id, name, start_date:'2026-09-01', end_date:'2027-06-30', default_due_date:'2027-06-01', status:'active'}); }
+  const ya = year(a, 'a'), yb = year(b, 'b');
+  function classroom(s, y, letter) { return db.insert('Classrooms', {id:uuid(), school_id:s.id, academic_year_id:y.id, grade:9, letter, is_active:true}); }
+  const c1 = classroom(a, ya, 'A'), c2 = classroom(a, ya, 'B'), other = classroom(b, yb, 'A');
+  const student = db.insert('Students', {id:uuid(), school_id:a.id, classroom_id:c1.id, first_name:'Test', last_name:'Student', status:'active', created_at:now()});
+  function user(s, role, status) { return db.insert('Users', {id:uuid(), identity_provider_id:uuid(), role, school_id:s.id, status, created_at:now(), updated_at:now()}); }
+  return {a, b, ya, c1, c2, other, student, user};
+}
+test('batch reads each sheet once per operation and cache is discarded afterward', () => {
+  const store = setup(), db = repo(store), a = school(db, 'A'), x = book(db, 'X');
+  const originalRead = store.read; let counts = {};
+  store.read = name => { counts[name] = (counts[name] || 0) + 1; return originalRead(name); };
+  const records = Array.from({length:20}, (_, i) => ({id:uuid(), school_id:a.id, book_id:x.id, copy_number:String(i), condition:'good', inventory_status:'available', created_at:now(), updated_at:now()}));
+  db.insertMany('BookCopies', records);
+  assert.deepEqual(counts, {BookCopies:1, Schools:1, Books:1});
+  counts = {};
+  assert.throws(() => copy(db, a.id, x.id, '1'), /Duplicate/);
+  assert.equal(counts.BookCopies, 1);
+  assert.equal(db.all('BookCopies').length, 20);
+});
+test('case-insensitive UUIDs work for inserts, references, lookup, update and legacy rows', () => {
+  const store = setup(), db = repo(store);
+  const id = 'abcdefab-abcd-4abc-8abc-abcdefabcdef';
+  const a = db.insert('Schools', {id:id.toUpperCase(), school_code:'A', name:'School', is_active:true, created_at:now()});
+  assert.equal(a.id, id);
+  assert.throws(() => db.insert('Schools', {...a, id:id.toUpperCase(), school_code:'B'}), /Duplicate ID/);
+  store.sheets.Schools.rows[0].id = id.toUpperCase();
+  assert.equal(db.findById('Schools', id).id, id);
+  assert.equal(db.find('Schools', {id:id.toUpperCase()}).length, 1);
+  assert.equal(db.update('Schools', id.toUpperCase(), {name:'Updated'}).name, 'Updated');
+  const x = book(db, 'X');
+  assert.equal(copy(db, id.toUpperCase(), x.id, '0025').school_id, id);
+  assert.throws(() => copy(db, id, x.id, '0025'), /Duplicate unique key/);
+  store.sheets.Schools.rows.push({...store.sheets.Schools.rows[0], id:id.toUpperCase()});
+  assert.throws(() => db.findById('Schools', id), /Duplicate ID/);
+});
+test('copy numbers are normalized, reject invisible separators, and keep leading zeroes significant', () => {
+  const store = setup(), db = repo(store), a = school(db, 'A'), x = book(db, 'X');
+  assert.equal(copy(db, a.id, x.id, ' ００２５ ').copy_number, '0025');
+  assert.throws(() => copy(db, a.id, x.id, '0025'), /Duplicate/);
+  assert.equal(db.find('BookCopies', {copy_number:'００２５'}).length, 1);
+  assert.equal(copy(db, a.id, x.id, '25').copy_number, '25');
+  for (const invalid of ['00\u200b25', '00 25', '00\n25', '00\u00a025']) assert.throws(() => copy(db, a.id, x.id, invalid), /Invalid copy number/);
+  store.sheets.BookCopies.rows.push({...store.sheets.BookCopies.rows[0], id:uuid(), copy_number:'００２５'});
+  assert.throws(() => db.find('BookCopies', {school_id:a.id, book_id:x.id, copy_number:'0025'}), /Duplicate copy key/);
+});
+test('student link changes are explicit, school-scoped and account linking is one-time', () => {
+  const db = repo(setup()), f = studentFixtures(db);
+  const active = f.user(f.a, 'student', 'active'), pending = f.user(f.a, 'student', 'pending'), other = f.user(f.b, 'student', 'active');
+  assert.throws(() => db.update('Students', f.student.id, {classroom_id:f.c2.id}), /Field cannot be changed/);
+  assert.throws(() => db.updateStudentLinks(f.student.id, {classroom_id:f.other.id}), /Classroom/);
+  assert.throws(() => db.updateStudentLinks(f.student.id, {user_id:pending.id}), /Account/);
+  assert.throws(() => db.updateStudentLinks(f.student.id, {user_id:other.id}), /Account/);
+  const updated = db.updateStudentLinks(f.student.id, {classroom_id:f.c2.id, user_id:active.id});
+  assert.equal(updated.classroom_id, f.c2.id); assert.equal(updated.user_id, active.id);
+  assert.throws(() => db.updateStudentLinks(f.student.id, {user_id:null}), /already linked/);
+  assert.throws(() => db.update('Students', f.student.id, {school_id:f.b.id}), /Field cannot be changed/);
+  assert.throws(() => db.update('Students', f.student.id, {id:uuid()}), /Field cannot be changed/);
+  const second = db.insert('Students', {id:uuid(), school_id:f.a.id, classroom_id:f.c1.id, first_name:'Second', last_name:'Student', status:'active', created_at:now()});
+  assert.throws(() => db.updateStudentLinks(second.id, {user_id:active.id}), /Duplicate unique key/);
+  db.update('Classrooms', f.c2.id, {is_active:false});
+  assert.throws(() => db.updateStudentLinks(second.id, {classroom_id:f.c2.id}), /Classroom/);
+});
+test('timestamps compare instants irrespective of fractional precision', () => {
+  const db = repo(setup()), f = studentFixtures(db), librarian = f.user(f.a, 'librarian', 'active');
+  const x = book(db, 'X'), c = copy(db, f.a.id, x.id, '1');
+  const loan = {id:uuid(), school_id:f.a.id, book_copy_id:c.id, student_id:f.student.id, academic_year_id:f.ya.id, issued_at:'2026-12-01T00:00:00.001Z', due_date:'2026-12-02', returned_at:'2026-12-01T00:00:00Z', condition_before:'good', condition_after:'good', status:'returned', issued_by:librarian.id, returned_by:librarian.id};
+  assert.throws(() => db.insert('Loans', loan), /Invalid return time/);
+  loan.issued_at = '2026-12-01T00:00:00Z'; loan.returned_at = '2026-12-01T00:00:00.001Z';
+  assert.equal(db.insert('Loans', loan).status, 'returned');
+  const other = f.user(f.a, 'librarian', 'active');
+  assert.throws(() => db.update('Loans', loan.id, {returned_by:other.id}), /Historical reference/);
+  assert.throws(() => db.update('Loans', loan.id, {student_id:uuid()}), /Field cannot be changed/);
+});
