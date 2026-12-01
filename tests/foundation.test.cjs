@@ -23,11 +23,12 @@ test('doGet requests the page, sets title and viewport, and partials are allowli
     setTitle(value) { calls.push(['title', value]); return this; },
     addMetaTag(name, value) { calls.push(['meta', name, value]); return this; }
   };
+  let template;
   const context = {
     HtmlService: {
       createTemplateFromFile(name) {
         calls.push(['template', name]);
-        return { evaluate: () => htmlOutput };
+        template = { evaluate: () => htmlOutput }; return template;
       },
       createHtmlOutputFromFile(name) { return { getContent: () => 'partial:' + name }; }
     }
@@ -41,6 +42,14 @@ test('doGet requests the page, sets title and viewport, and partials are allowli
   ]);
   assert.equal(context.include_('Styles'), 'partial:Styles');
   assert.throws(() => context.include_('../Index'), /Unknown template partial/);
+  context.doGet({parameters:{book:['fictional-id']}});
+  assert.equal(template.initialQr,'fictional-id');
+  context.doGet({parameters:{book:['<script>']}});
+  assert.equal(template.initialQr,'<script>');
+  assert.match(render('<script>'),/data-book="&lt;script&gt;"/);
+  assert.match(render('" onmouseover="alert(1)'),/data-book="&quot; onmouseover=&quot;alert\(1\)"/);
+  context.doGet({parameters:{book:['first','second']}});
+  assert.equal(template.invalidQr,'1');
 });
 
 test('preview resolves the actual static parts and contains no user records', () => {
@@ -56,8 +65,8 @@ test('preview resolves the actual static parts and contains no user records', ()
   assert.match(html, /rpc\('accountLogin'/);
   assert.match(html, /rpc\('registerStudent'/);
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-  assert.equal(scripts.length, 1);
-  assert.doesNotThrow(() => new vm.Script(scripts[0][1]));
+  assert.equal(scripts.length, 3);
+  for (const script of scripts) assert.doesNotThrow(() => new vm.Script(script[1]));
 });
 
 test('all translated text and accessibility labels exist in both dictionaries', () => {

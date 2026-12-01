@@ -115,6 +115,10 @@
     dashboard.hidden = !account; $('admin-panel').hidden = !account || account.role !== 'administrator' || account.status !== 'active';
     $('librarian-panel').hidden = !account || account.role !== 'librarian' || account.status !== 'active';
     renderLists(); showLoading();
+    if (typeof window !== 'undefined') {
+      window.smartkitapAuth = account ? {role:account.role,status:account.status} : null;
+      window.dispatchEvent(new CustomEvent('smartkitap:auth', {detail:window.smartkitapAuth}));
+    }
   }
   function optionList(select, items, label) {
     const selected = select.value; select.replaceChildren();

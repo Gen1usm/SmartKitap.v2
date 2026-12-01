@@ -7,10 +7,11 @@ const http = require('node:http');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..', 'src');
-const allowed = new Set(['Tokens', 'Styles', 'Scripts', 'Icons', 'Brand', 'Botanical']);
+const allowed = new Set(['Tokens', 'Styles', 'Scripts', 'Icons', 'Brand', 'Botanical', 'Qrcode', 'Catalog', 'CatalogStyles', 'CatalogScripts']);
 
-function render() {
-  const index = fs.readFileSync(path.join(root, 'Index.html'), 'utf8');
+function render(initialQr = '', invalidQr = false) {
+  const safeQr = initialQr.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  const index = fs.readFileSync(path.join(root, 'Index.html'), 'utf8').replace(/<\?=\s*initialQr\s*\?>/g, () => safeQr).replace(/<\?=\s*invalidQr\s*\?>/g, () => invalidQr ? '1' : '');
   const output = index.replace(/<\?!=\s*include_\('([A-Za-z]+)'\);\s*\?>/g, (_, name) => {
     if (!allowed.has(name)) throw new Error('Unknown template partial: ' + name);
     return fs.readFileSync(path.join(root, name + '.html'), 'utf8');
@@ -21,13 +22,16 @@ function render() {
 
 function start(port = 4173) {
   const server = http.createServer((request, response) => {
-    if (request.method !== 'GET' || request.url !== '/') {
+    const url = new URL(request.url, 'http://localhost');
+    if (request.method !== 'GET' || url.pathname !== '/') {
       response.writeHead(404).end('Not found');
       return;
     }
     try {
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-      response.end(render());
+      const values = url.searchParams.getAll('book');
+      const invalid = values.length > 1 || (values.length === 1 && (!values[0] || values[0].length > 240 || /[\u0000-\u001f\u007f]/.test(values[0])));
+      response.end(render(invalid ? '' : values[0] || '', invalid));
     } catch (error) {
       console.error(error);
       response.writeHead(500).end('Preview error');

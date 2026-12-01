@@ -122,6 +122,7 @@ function accounts_(db, props, uuid, now) {
       var u = userForToken(token);
       if (action === 'profile') return summary(u);
       if (u.status !== 'active') throw new Error('ACCESS_DENIED');
+      if (['catalog','catalogBook','catalogByQr','catalogQr','catalogCreate','catalogUpdate'].indexOf(action) >= 0) return catalogAction_(db,u,action,data,uuid,now,catalogAppUrl_);
       if (u.role === 'administrator') {
         if (action === 'dashboard') return {schools:schoolsList(),librarians:librariansList()};
         if (action === 'schools') return schoolsList();
@@ -202,8 +203,8 @@ function accountLogout(token) { return withAccounts_(function(s) { return s.logo
 function registrationOptions(schoolId) { return withAccounts_(function(s) { return s.options(schoolId); }, true, 'registrationOptions'); }
 function registerStudent(data) { return withAccounts_(function(s) { return s.register(data); }, false, 'registerStudent'); }
 function accountAction(token, action, data) {
-  var readActions = ['profile','dashboard','schools','librarians','classrooms','students'];
-  var writeActions = ['createSchool','createLibrarian','librarianStatus','createClassroom','approveStudent','rejectStudent','blockStudent'];
+  var readActions = ['profile','dashboard','schools','librarians','classrooms','students','catalog','catalogBook','catalogByQr','catalogQr'];
+  var writeActions = ['createSchool','createLibrarian','librarianStatus','createClassroom','approveStudent','rejectStudent','blockStudent','catalogCreate','catalogUpdate'];
   var known = readActions.concat(writeActions).indexOf(action) >= 0;
   return withAccounts_(function(s) { return s.action(token,action,data); }, readActions.indexOf(action) >= 0, known ? 'action.' + action : 'action.unknown');
 }

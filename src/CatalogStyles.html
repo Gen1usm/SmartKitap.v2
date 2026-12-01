@@ -1,0 +1,32 @@
+<style>
+  .catalog { margin-top: 22px; }
+  .catalog-heading,.book-panel-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+  .catalog-subtitle,.catalog-count { color:var(--muted); font-size:13px; margin:6px 0 0; }
+  .catalog-button { display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--border); border-radius:8px; padding:9px 14px; background:#fff; color:var(--primary); font:600 12px var(--font-body); cursor:pointer; text-decoration:none; min-height:38px; }
+  .catalog-button:hover { background:var(--mint); }.catalog-button.primary { background:var(--primary-button); color:#fff; border-color:var(--primary-button); }.catalog-button:disabled { opacity:.55; cursor:wait; }
+  .catalog-filters { display:grid; grid-template-columns:minmax(150px,2fr) repeat(3,minmax(100px,1fr)) auto; gap:10px; align-items:end; margin:22px 0 14px; }
+  .catalog-filters label,.book-editor label,.qr-controls label { display:grid; gap:5px; color:var(--muted); font-size:12px; font-weight:600; min-width:0; }
+  .catalog input,.catalog select { width:100%; min-width:0; padding:9px 10px; min-height:38px; border:1px solid var(--border); border-radius:8px; color:var(--text); background:white; font:inherit; }
+  #catalog-message { min-height:1.4em; color:var(--primary-button); }.book-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:14px; margin-top:16px; }
+  .book-card { display:flex; flex-direction:column; gap:10px; border:1px solid var(--border); border-radius:12px; background:#fff; overflow:hidden; padding:14px; min-width:0; }
+  .book-card h3,.book-card p { margin:0; overflow-wrap:anywhere; }.book-card h3 { font-size:15px; }.book-card p { color:var(--muted); font-size:12px; }.book-card .catalog-button { align-self:flex-start; margin-top:auto; }
+  .book-cover,.detail-cover { display:flex; align-items:center; justify-content:center; overflow:hidden; background:linear-gradient(140deg,#dcefe1,#f3f7e8); border-radius:8px; color:#428060; }
+  .book-cover { height:150px; }.detail-cover { width:150px; height:190px; flex:none; }.book-cover img,.detail-cover img { width:100%; height:100%; object-fit:contain; }.cover-mark { width:45px; height:45px; }
+  .book-editor,.book-detail,.qr-panel { margin-top:24px; padding:20px; border:1px solid var(--border); border-radius:12px; background:#f9fcf8; }
+  .book-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:14px 0; }.book-form-wide { grid-column:1/-1; }
+  .detail-content { display:flex; gap:20px; margin-top:14px; }.detail-content dl { display:grid; grid-template-columns:auto 1fr; gap:5px 12px; font-size:13px; }.detail-content dt { color:var(--muted); }.detail-content dd { margin:0; overflow-wrap:anywhere; }
+  .book-actions,.qr-controls { display:flex; align-items:end; flex-wrap:wrap; gap:10px; margin-top:16px; }.qr-panel img { display:block; width:230px; height:230px; max-width:100%; image-rendering:pixelated; background:#fff; }.qr-controls label { max-width:110px; }
+  @media screen { #label-sheet { display:none; } }
+  @media(max-width:1100px) { .catalog-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }.catalog-filters label:first-child { grid-column:1/-1; } }
+  @media(max-width:760px) { .book-grid { grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); }.detail-content { flex-direction:column; }.book-form-grid { grid-template-columns:1fr; }.book-form-wide { grid-column:auto; } }
+  @media print {
+    @page { size:A4; margin:8mm; }
+    body > :not(#label-sheet) { display:none !important; }
+    body { background:#fff; }
+    body * { visibility:hidden !important; }
+    #label-sheet, #label-sheet * { visibility:visible !important; }
+    #label-sheet { position:static; width:100%; display:grid; grid-template-columns:repeat(3,1fr); gap:2mm; }
+    .print-label { min-height:48mm; border:0.2mm solid #888; padding:2mm; break-inside:avoid; overflow-wrap:anywhere; color:#000; background:#fff; font:9pt Arial,sans-serif; }
+    .print-label strong,.print-label span { display:block; }.print-label img { width:28mm; height:28mm; float:right; image-rendering:pixelated; }.print-label .inventory-line { clear:both; margin-top:3mm; }
+  }
+</style>

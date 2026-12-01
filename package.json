@@ -4,7 +4,7 @@
   "private": true,
   "description": "Local verification for the SmartKitap Apps Script foundation",
   "scripts": {
-    "test": "node tests/foundation.test.cjs && node tests/database.test.cjs && node tests/auth.test.cjs && node tests/demo-auth.test.cjs && node tests/accounts-integration.test.cjs && node tests/session-ui.test.cjs && node tests/performance.test.cjs",
+    "test": "node tests/foundation.test.cjs && node tests/database.test.cjs && node tests/auth.test.cjs && node tests/demo-auth.test.cjs && node tests/accounts-integration.test.cjs && node tests/session-ui.test.cjs && node tests/performance.test.cjs && node tests/catalog.test.cjs",
     "preview": "node scripts/preview.cjs",
     "test:browser": "node scripts/browser-check.cjs"
   },

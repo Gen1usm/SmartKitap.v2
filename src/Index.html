@@ -8,8 +8,9 @@
   <title>SmartKitap</title>
   <?!= include_('Tokens'); ?>
   <?!= include_('Styles'); ?>
+  <?!= include_('CatalogStyles'); ?>
 </head>
-<body>
+<body data-book="<?= initialQr ?>" data-book-invalid="<?= invalidQr ?>">
   <?!= include_('Icons'); ?>
   <a class="skip-link" href="#main" data-i18n="skip">Негізгі мазмұнға өту</a>
   <div class="app-shell">
@@ -24,6 +25,7 @@
         <a class="nav-link" href="#how-it-works"><svg class="ui-icon" aria-hidden="true"><use href="#icon-book-open"></use></svg><span data-i18n="navHow">Қалай жұмыс істейді</span></a>
         <a class="nav-link" href="#project-status"><svg class="ui-icon" aria-hidden="true"><use href="#icon-info"></use></svg><span data-i18n="navStatus">Жоба туралы</span></a>
         <a class="nav-link" href="#account"><svg class="ui-icon" aria-hidden="true"><use href="#icon-users"></use></svg><span data-i18n="accountNav">Кіру және тіркелу</span></a>
+        <a class="nav-link" href="#catalog" data-catalog-open hidden><svg class="ui-icon" aria-hidden="true"><use href="#icon-book-open"></use></svg><span data-cat="catalog"></span></a>
       </nav>
       <div class="side-note">
         <svg class="ui-icon" aria-hidden="true"><use href="#icon-leaf"></use></svg>
@@ -41,6 +43,7 @@
               <a href="#how-it-works" data-i18n="navHow">Қалай жұмыс істейді</a>
               <a href="#project-status" data-i18n="navStatus">Жоба туралы</a>
               <a href="#account" data-i18n="accountNav">Кіру және тіркелу</a>
+              <a href="#catalog" data-catalog-open hidden data-cat="catalog"></a>
             </nav>
           </details>
           <div class="topbar-title"><span data-i18n="topLabel">Мектеп кітапханасы</span><strong data-i18n="topTitle">Оқулықтар әлемі</strong></div>
@@ -76,6 +79,7 @@
 
         <section id="account" class="ui-panel account-panel" aria-labelledby="account-title">
           <h2 id="account-title" data-demo="title"></h2>
+          <p id="book-gate" data-cat="signinBook" hidden></p>
           <form id="demo-login" autocomplete="off"><label><span data-demo="login"></span> <input name="login" required autocomplete="off" maxlength="40"></label>
           <label><span data-demo="password"></span> <input name="password" type="password" required autocomplete="off" maxlength="72"></label>
           <button class="btn btn-primary" type="submit" data-demo="enter"></button></form>
@@ -110,6 +114,7 @@
           <p id="account-loading" role="status" aria-live="polite" hidden></p>
           <p id="demo-error" role="status" aria-live="polite"></p>
         </section>
+        <?!= include_('Catalog'); ?>
         <div class="lower-grid">
           <section id="how-it-works" class="ui-panel process-panel" aria-labelledby="process-title">
             <div class="panel-heading"><div><p class="section-kicker" data-i18n="processKicker">ҚАРАПАЙЫМ ӘРІ ТҮСІНІКТІ</p><h2 id="process-title" data-i18n="processTitle">Бұл қалай жұмыс істейді?</h2></div><span class="panel-icon"><svg class="ui-icon" aria-hidden="true"><use href="#icon-layers"></use></svg></span></div>
@@ -130,6 +135,9 @@
       <footer class="app-footer"><span>SmartKitap</span><span data-i18n="footer">Мектеп кітапханасына арналған ақпараттық жүйе</span></footer>
     </div>
   </div>
+  <div id="label-sheet" hidden></div>
+  <?!= include_('Qrcode'); ?>
   <?!= include_('Scripts'); ?>
+  <?!= include_('CatalogScripts'); ?>
 </body>
 </html>

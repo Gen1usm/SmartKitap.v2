@@ -25,12 +25,13 @@ test('Apps Script wrappers work with a simulated Sheets adapter and preserve v1 
   const spreadsheet={getSheetByName:name=>sheets[name]||null,insertSheet(name){sheets[name]=sheet();}};
   const c=vm.createContext({
     console:{info:value=>logs.push(value)},
+    ScriptApp:{getService:()=>({getUrl:()=> 'https://script.google.com/macros/s/fake_deployment/exec'})},
     SpreadsheetApp:{openById(id){assert.equal(id,'fictional-sheet');return spreadsheet;},flush(){}},
     LockService:{getScriptLock:()=>({waitLock(){assert.equal(locked,false);locked=true;},releaseLock(){assert.equal(locked,true);locked=false;}})},
     PropertiesService:{getScriptProperties:()=>({getProperty:k=>properties.get(k)||null,setProperty:(k,v)=>properties.set(k,v),deleteProperty:k=>properties.delete(k)})},
     Utilities:{getUuid:uuid,newBlob:s=>({getBytes:()=>Buffer.from(s,'utf8')}),computeHmacSha256Signature:(s,key)=>[...crypto.createHmac('sha256',key).update(s).digest()].map(b=>b>127?b-256:b)}
   });
-  for(const file of ['Schema','Validation','Database','Setup','Config','Bcrypt','Accounts']) vm.runInContext(fs.readFileSync(`src/${file}.gs`,'utf8'),c);
+  for(const file of ['Schema','Validation','Database','Setup','Config','Bcrypt','Catalog','Accounts']) vm.runInContext(fs.readFileSync(`src/${file}.gs`,'utf8'),c);
   const store=c.sheetsStore_(spreadsheet), now=()=>new Date().toISOString();
   c.initializeSchema_(store,uuid,now);
   const legacySchool=uuid(), legacyUser=uuid();
@@ -47,6 +48,10 @@ test('Apps Script wrappers work with a simulated Sheets adapter and preserve v1 
   const school=c.accountAction(admin,'createSchool',{name:'Fictional new school'});
   c.accountAction(admin,'createLibrarian',{login:'librarian',password:'fictional-librarian-password',first_name:'Imaginary',last_name:'Person',school_id:school.id});
   const lib=c.accountLogin('librarian','fictional-librarian-password').token;
+  const book=c.accountAction(admin,'catalogCreate',{title:'Imaginary textbook',author:'Fictional author',subject:'Math',grade:7,language:'kk',publisher:'',publication_year:'',isbn:'',cover_url:''});
+  assert.equal(c.accountAction(lib,'catalog',{}).length,1);
+  assert.throws(()=>c.accountAction(lib,'catalogCreate',{}),/ACCESS_DENIED/);
+  assert.match(c.accountAction(lib,'catalogQr',{id:book.id}).url,/\/exec\?book=/);
   const room=c.accountAction(lib,'createClassroom',{grade:7,letter:'A'});
   c.registerStudent({first_name:'Imaginary',last_name:'Pupil',school_id:school.id,classroom_id:room.id,login:'pupil',password:'fictional-pupil-password',password_confirmation:'fictional-pupil-password'});
   const studentToken=c.accountLogin('pupil','fictional-pupil-password').token;

@@ -1,0 +1,37 @@
+<section id="catalog" class="catalog ui-panel" aria-labelledby="catalog-title" hidden>
+  <div class="catalog-heading"><div><p class="section-kicker">SMARTKITAP</p><h2 id="catalog-title" data-cat="catalog"></h2><p class="catalog-subtitle" data-cat="subtitle"></p></div>
+    <button id="book-add" class="catalog-button primary" type="button" data-cat="add" hidden></button></div>
+  <div class="catalog-filters">
+    <label><span data-cat="search"></span><input id="book-search" type="search" data-cat-placeholder="searchHint"></label>
+    <label><span data-cat="subject"></span><select id="filter-subject"></select></label>
+    <label><span data-cat="grade"></span><select id="filter-grade"></select></label>
+    <label><span data-cat="language"></span><select id="filter-language"></select></label>
+    <button id="filter-reset" class="catalog-button" type="button" data-cat="reset"></button>
+  </div>
+  <p id="catalog-message" role="status" aria-live="polite"></p>
+  <p id="catalog-count" class="catalog-count"></p>
+  <div id="book-grid" class="book-grid"></div>
+  <form id="book-form" class="book-editor" hidden>
+    <div class="book-panel-head"><h3 id="book-form-title"></h3><button id="book-form-close" class="catalog-button" type="button" data-cat="close"></button></div>
+    <div class="book-form-grid">
+      <label><span data-cat="title"></span><input name="title" required maxlength="240"></label>
+      <label><span data-cat="author"></span><input name="author" required maxlength="240"></label>
+      <label><span data-cat="subject"></span><input name="subject" required maxlength="240"></label>
+      <label><span data-cat="grade"></span><input name="grade" type="number" min="1" max="12" required></label>
+      <label><span data-cat="language"></span><input name="language" required maxlength="240"></label>
+      <label><span data-cat="publisher"></span><input name="publisher" maxlength="240"></label>
+      <label><span data-cat="year"></span><input name="publication_year" type="number" min="1450" max="2200"></label>
+      <label><span>ISBN</span><input name="isbn" maxlength="240"></label>
+      <label class="book-form-wide"><span data-cat="cover"></span><input name="cover_url" type="url" maxlength="240" placeholder="https://"></label>
+    </div><button class="catalog-button primary" type="submit" data-cat="save"></button>
+  </form>
+  <article id="book-detail" class="book-detail" hidden>
+    <div class="book-panel-head"><h3 data-cat="details"></h3><button id="book-detail-close" class="catalog-button" type="button" data-cat="close"></button></div>
+    <div class="detail-content"><div id="detail-cover" class="detail-cover"></div><div><h3 id="detail-title"></h3><p id="detail-author"></p><dl id="detail-fields"></dl></div></div>
+    <div class="book-actions"><button id="book-edit" class="catalog-button" type="button" data-cat="edit" hidden></button><button id="book-qr" class="catalog-button primary" type="button" data-cat="qr" hidden></button></div>
+  </article>
+  <div id="qr-panel" class="qr-panel" hidden><div class="book-panel-head"><h3 data-cat="qr"></h3><button id="qr-close" class="catalog-button" type="button" data-cat="close"></button></div>
+    <img id="qr-image" alt="QR" width="230" height="230"><div class="qr-controls"><a id="qr-download" class="catalog-button" download="smartkitap-qr.gif" data-cat="download"></a>
+    <label><span data-cat="quantity"></span><input id="label-count" type="number" min="1" max="100" value="1"></label><button id="qr-print" class="catalog-button primary" type="button" data-cat="print"></button></div>
+  </div>
+</section>
