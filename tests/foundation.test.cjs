@@ -10,6 +10,23 @@ const { render } = require('../scripts/preview.cjs');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
+function conflictingBaseNames(files) {
+  const seen = new Map(), conflicts = [];
+  for (const file of files) {
+    const base = path.parse(file).name.toLowerCase();
+    if (seen.has(base)) conflicts.push([seen.get(base), file]);
+    else seen.set(base, file);
+  }
+  return conflicts;
+}
+
+test('Apps Script source files have unique base names, regardless of case or extension', () => {
+  const files = fs.readdirSync(path.join(root, 'src'), {withFileTypes: true})
+    .filter(entry => entry.isFile()).map(entry => entry.name);
+  assert.deepEqual(conflictingBaseNames(['Example.gs', 'example.HTML']), [['Example.gs', 'example.HTML']]);
+  assert.deepEqual(conflictingBaseNames(files), []);
+});
+
 test('Apps Script manifest and source use the V8 runtime', () => {
   const manifest = JSON.parse(read('src/appsscript.json'));
   assert.equal(manifest.runtimeVersion, 'V8');

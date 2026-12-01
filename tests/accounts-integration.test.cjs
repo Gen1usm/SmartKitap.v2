@@ -31,7 +31,7 @@ test('Apps Script wrappers work with a simulated Sheets adapter and preserve v1 
     PropertiesService:{getScriptProperties:()=>({getProperty:k=>properties.get(k)||null,setProperty:(k,v)=>properties.set(k,v),deleteProperty:k=>properties.delete(k)})},
     Utilities:{getUuid:uuid,newBlob:s=>({getBytes:()=>Buffer.from(s,'utf8')}),computeHmacSha256Signature:(s,key)=>[...crypto.createHmac('sha256',key).update(s).digest()].map(b=>b>127?b-256:b)}
   });
-  for(const file of ['Schema','Validation','Database','Setup','Config','Bcrypt','Catalog','Accounts']) vm.runInContext(fs.readFileSync(`src/${file}.gs`,'utf8'),c);
+  for(const file of ['Schema','Validation','Database','Setup','Config','Bcrypt','CatalogService','Accounts']) vm.runInContext(fs.readFileSync(`src/${file}.gs`,'utf8'),c);
   const store=c.sheetsStore_(spreadsheet), now=()=>new Date().toISOString();
   c.initializeSchema_(store,uuid,now);
   const legacySchool=uuid(), legacyUser=uuid();

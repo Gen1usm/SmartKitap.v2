@@ -13,7 +13,7 @@ function fixture() {
   const next=()=>id(++n), secret='a'.repeat(64), propsMap=new Map([['DEMO_SESSION_SECRET',secret]]);
   const props={getProperty:k=>propsMap.get(k)||null,setProperty:(k,v)=>propsMap.set(k,v),deleteProperty:k=>propsMap.delete(k)};
   const context=vm.createContext({PropertiesService:{getScriptProperties:()=>props},ScriptApp:{getService:()=>({getUrl:()=>base})},Utilities:{computeHmacSha256Signature:(s,key)=>[...crypto.createHmac('sha256',key).update(s).digest()]}});
-  for(const f of ['Schema','Validation','Database','Setup','Catalog','Accounts'])vm.runInContext(fs.readFileSync(`src/${f}.gs`,'utf8'),context);
+  for(const f of ['Schema','Validation','Database','Setup','CatalogService','Accounts'])vm.runInContext(fs.readFileSync(`src/${f}.gs`,'utf8'),context);
   const store=memoryStore(),now=()=> '2026-12-01T00:00:00.000Z'; context.initializeSchema_(store,next,now);
   const school=id(1);
   store.append('Schools',[{id:school,name:'Fictional school',is_active:true}]);
